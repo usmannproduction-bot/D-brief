@@ -1,0 +1,3021 @@
+// ======================
+// DONNÉES GLOBALES
+// ======================
+var me = { name: '', email: '', wins: 0, duels: 0, cabId: '', cabName: '', cabCode: '', favSeries: [], onboarded: false };
+var myUid = 'u' + Math.random().toString(36).substr(2, 9);
+var myRole = '';
+var curCase = '';
+var currentRoom = null;
+var prepI;
+var botTimer;
+var judgeI;
+var CASES = {};
+var RC = 276.46;
+var judgeChoice = '';
+var urlRoom = null; // plus de duels en direct : les liens ?room= sont ignorés
+var duelDuJour = 'who2'; // Mis à jour manuellement chaque matin dans Firebase
+
+// ======================
+// CLIENT ATTITRÉ (personnages des affaires)
+// ======================
+var CLIENTS = [
+  {id:'ghost',name:'Ghost',serie:'Power',sig:'ghost_power',c1:'#2A1660',c2:'#5B2D9A',charge:'Meurtre'},
+  {id:'assane',name:'Assane',serie:'Lupin',sig:'lupin1',c1:'#0F2A52',c2:'#1B4A8C',charge:'Vol'},
+  {id:'annalise',name:'Annalise',serie:'Murder',sig:'annalise1',c1:'#4A1020',c2:'#8B1C3A',charge:'Complicité de meurtre'},
+  {id:'sully',name:'Sully',serie:'Top Boy',sig:'topboy1',c1:'#0C2818',c2:'#1A5C32',charge:'Meurtre'},
+  {id:'tommy',name:'Tommy',serie:'Peaky Blinders',sig:'tommy1',c1:'#1C1C24',c2:'#3A3A48',charge:'Meurtre'},
+  {id:'walter',name:'Walter',serie:'Breaking Bad',sig:'walter1',c1:'#0C3818',c2:'#1A6C32',charge:'Empoisonnement'},
+  {id:'apash',name:'Apash',serie:'Validé',sig:'valide1',c1:'#3A1A08',c2:'#7A3510',charge:'Trahison'},
+  {id:'sakho',name:'Sakho',serie:'Sakho & Mangane',sig:'sakho1',c1:'#08303A',c2:'#10606C',charge:'Abus de pouvoir'},
+  {id:'wilson',name:'Wilson',serie:'WHO',sig:'who2',c1:'#2A2008',c2:'#5A4510',charge:'Manipulation'},
+  {id:'ebony',name:'Ebony',serie:'Nemesis',sig:'nemesis1',c1:'#2A0818',c2:'#5A1038',charge:'Complicité'},
+  {id:'franklin',name:'Franklin',serie:'Snowfall',sig:'snowfall1',c1:'#3A0F08',c2:'#9A2D14',charge:'Trafic de drogue'},
+  {id:'nahwajin',name:'Na Hwa-jin',serie:'Que ça vous serve de leçon',sig:'leconkr1',c1:'#18202E',c2:'#384E72',charge:'Violences'}
+];
+var selectedClient = '';
+
+
+
+
+
+
+// ======================
+// CASES (AFFAIRES)
+// ======================
+function K(x, n, t, q, dos, bd, ba, j) {
+  var p = x == 2 ? [120, 240, 3600000] : x == 3 ? [300, 900, 21600000] : x == 4 ? [300, 600, 21600000] : [180, 360, 10800000];
+  return {
+    pt: 120, wt: 120, vd: p[2], n: n, t: t, q: q,
+    dos: dos || q,
+    bd: bd || "L'accusé a agi selon ses convictions. Chaque décision était un choix de survie, pas de trahison.",
+    ba: ba || "Les faits sont accablants. Aucune excuse ne peut justifier les dommages causés aux victimes.",
+    jm: j || false
+  };
+}
+
+
+
+var ADMIN_DATA = {"cases":{},"disabled":[]};
+
+var ALL_CASES = {
+  snowfall1: K(1, 'Franklin vs South Central', 'Snowfall', "Franklin a bâti son empire sur la ruine de son propre quartier. Survivant lucide d'un système truqué, ou homme qui a fait de l'ambition sa seule loyauté ?", "Los Angeles, années 1980. Franklin Saint, jeune homme brillant et ambitieux de South Central, comprend avant tout le monde le potentiel d'une nouvelle drogue : le crack. Méthodique, calme, il bâtit en quelques années un empire qui le rend riche et puissant. Mais cette fortune a un prix : le crack ravage les rues qui l'ont vu grandir, détruit des familles entières, et transforme son quartier en zone sinistrée. Franklin jure qu'il n'a fait que saisir la seule opportunité qu'un système raciste lui laissait. Autour de lui, la communauté s'effondre.", "Franklin n'a pas créé le système qui l'a piégé. Né noir et pauvre dans une Amérique qui lui fermait toutes les portes, il a transformé la seule ouverture qu'on lui laissait en empire. Le crack est arrivé par des forces bien plus grandes que lui : il n'a fait que survivre et s'élever là où on voulait le voir échouer.", "Franklin savait exactement ce que le crack ferait aux siens, et il l'a vendu quand même. Aucun système ne l'a forcé à empoisonner son propre quartier, à détruire les familles de ses voisins pour son profit. Il n'est pas une victime : il est celui qui a sacrifié sa communauté sur l'autel de son ambition."),
+  leconkr1: K(1, 'Na Hwa-jin vs Les parents', 'Que ça vous serve de leçon', "Na Hwa-jin frappe pour protéger les plus faibles. Dernier rempart face à la violence, ou homme devenu le bourreau qu'il prétend combattre ?", "Corée du Sud. Face à une violence scolaire incontrôlable et à des enseignants qui ne peuvent plus faire respecter leur autorité, l'État crée une agence spéciale chargée de reprendre la main sur les établissements en crise. Na Hwa-jin, ancien membre des forces spéciales, est envoyé sur le terrain avec une autorisation officielle d'employer des méthodes physiques et psychologiques contre les élèves violents. Là où le système a échoué, il rétablit l'ordre par la force. Mais ses cibles sont des adolescents, et certains crient à l'abus de pouvoir.", "Na Hwa-jin agit là où tout le monde a abandonné. Quand le harcèlement pousse des élèves au désespoir et que les professeurs sont impuissants, l'inaction tue. Il protège la majorité silencieuse et rend leur sécurité à ceux que la violence terrorisait. Parfois, seule la fermeté arrête un bourreau.", "Na Hwa-jin emploie la brutalité de l'État contre des mineurs et devient exactement la violence qu'il prétend combattre. Frapper et humilier des adolescents n'est pas de la justice : c'est un abus de pouvoir institutionnalisé. Aucune fin ne justifie qu'un adulte mandaté par l'État lève la main sur des enfants."),
+  nemesis1: K(1, 'Ebony vs Candice', 'Nemesis', "Ebony savait qui était vraiment son mari et s'est tue. Femme loyale piégée par l'amour, ou complice qui a choisi de fermer les yeux ?", "Los Angeles. Isaiah Stiles traque depuis des mois une équipe de braqueurs. Sa femme Candice, elle, s'est liée d'amitié avec Ebony Wilder — sans savoir que le mari d'Ebony est précisément le criminel qu'Isaiah pourchasse. Quand la vérité éclate, la question devient : Ebony savait-elle ? Et si oui, depuis quand ?", "Ebony n'était pas complice. Elle était une femme qui protégeait sa famille dans un monde où personne ne lui laissait le choix. Candice confond loyauté conjugale et trahison délibérée.", "Ebony a regardé Candice lui parler de son mari brisé par cette enquête, et elle a souri. Elle savait. Elle a choisi de se taire. Ce silence a un nom : complicité."),
+  blood1: K(1, 'Sarah vs Kemi', 'Blood Sisters', "Sarah a dissimulé un mort et entraîné son amie dans le mensonge. Femme qui s'est défendue d'un homme violent, ou amie qui a sacrifié l'innocence de Kemi ?", "Lagos, Nigeria. Le soir du mariage de Kemi, Kola, son fiancé violent et possessif, est mort. Sarah a dissimulé les faits, pris des décisions à la place de Kemi, et l'a engagée dans une spirale de mensonges et de danger mortel.", "Kola était un homme violent qui aurait tué Kemi. Sarah a agi dans l'urgence pour sauver sa meilleure amie.", "Sarah a menti à Kemi pendant des semaines. Elle l'a transformée en fugitive, en complice d'un crime qu'elle n'a pas commis."),
+  tommy1: K(1, 'Tommy vs Arthur', 'Peaky Blinders', "Tommy a mené les Shelby au sommet en les exposant à tous les dangers. Chef qui sacrifie tout pour élever sa famille, ou homme qui la broie pour son pouvoir ?", "Birmingham, Small Heath, après la Première Guerre mondiale. Tommy Shelby a transformé le chaos en empire. Il a utilisé la douleur de ses frères, leur loyauté aveugle, leur incapacité à refuser une mission comme matière première de son ascension.", "Sans Tommy, les Shelby seraient restés des petits criminels de banlieue. Tommy a donné à sa famille une puissance qu'ils n'auraient jamais atteinte seuls.", "Tommy a regardé Arthur se noyer dans la violence et la drogue, et il a continué à lui donner des missions parce qu'Arthur était utile."),
+  lupin1: K(1, 'Assane vs Hubert', 'Lupin', "Assane vole et manipule au nom d'une injustice subie. Justicier qui répare ce que la loi a laissé faire, ou homme qui se sert de sa blessure pour tout justifier ?", "Paris. Babakar Diop, père d'Assane, a été accusé à tort du vol d'un collier par Hubert Pellegrini. Il est mort en prison. Assane a consacré sa vie à la vengeance, mettant en danger sa femme et son fils.", "Assane n'avait pas accès aux voies normales de la justice. Face à une injustice systémique, seule une réponse hors système pouvait fonctionner.", "Assane a mis sa femme en danger, séparé son fils de ses parents. La mémoire de son père est devenue un alibi pour un mode de vie criminel."),
+  valide1: K(1, 'Apash vs William', 'Validé', "Pour rester au sommet, Apash a piétiné ceux qui l'ont fait. Faim de celui qui refuse de retomber, ou froideur d'un ambitieux ?", "Paris. Après des débuts galère, Apash est devenu une star du rap français : streams, concerts, reconnaissance. Mais plus il monte, plus il s'éloigne de ceux qui l'ont lancé : son mentor William, son entourage du début, ses valeurs d'origine. Pour rester au sommet dans un milieu impitoyable, il prend des décisions de plus en plus dures, quitte à piétiner les liens et les promesses du début. Apash assure que c'est le prix à payer pour réussir. Ceux qui l'ont soutenu, eux, se sentent trahis.", "Apash a fait ce que le milieu exige de quiconque veut survivre tout en haut. Personne ne reste au sommet du rap par sentimentalisme. Il s'est battu pour sortir de la galère et offrir mieux aux siens : lui reprocher son ascension, c'est lui reprocher d'avoir refusé de rester à terre.", "Apash a renié tout ce qui l'a fait. Derrière le discours de la réussite, il y a un homme qui a trahi son mentor, lâché les siens et sacrifié ses valeurs pour des streams. Ce n'est pas le milieu qui l'a changé : c'est lui qui a choisi son ego avant sa parole."),
+  ghost_power: K(1, 'Le choix de Ghost', 'Power', "Ghost jure que tout est pour sa famille. Père prêt à tout pour les sauver, ou homme dont l'orgueil a tué tout ce qu'il touchait ?", "New York. James St. Patrick — Ghost — règne sur le trafic de la ville tout en dirigeant Truth, sa boîte de nuit : sa vitrine légale, son rêve de respectabilité. Tiraillé entre deux mondes, il ne veut qu'une chose : décrocher, sortir du game, devenir un homme d'affaires propre. Mais chaque pas vers la lumière exige un sacrifice dans l'ombre — un associé éliminé, un ami trahi, une famille mise en danger. Ghost jure que tout est pour les siens. Autour de lui, pourtant, les proches tombent un à un.", "Ghost n'a jamais eu le luxe du choix. Né dans un système qui ne laisse aucune porte de sortie aux siens, il a transformé le seul terrain qu'on lui concédait en tremplin. Tout ce qu'il a fait, il l'a fait pour arracher sa famille à la rue et lui offrir la vie légale qu'on lui refusait. Le juger, c'est juger un homme coupable d'avoir voulu s'élever.", "Ghost n'a sauvé que lui-même. Derrière le discours sur la famille, il y a un homme qui a sacrifié sa femme, ses amis, ses fidèles, au nom de son ambition. Chaque mort autour de lui porte sa signature. Ce n'est pas un prisonnier du système : c'est un homme qui a choisi son empire avant les siens."),
+  walter1: K(1, 'Walter vs Jesse', 'Breaking Bad', "Walter dit avoir tout fait pour sa famille. Père acculé qui a basculé pour les protéger, ou homme qui a goûté au pouvoir et y a pris goût ?", "Albuquerque. Jesse a découvert que c'est Walter qui avait empoisonné Brock, délibérément, pour manipuler Jesse et le retourner contre Gus. Walter avait calculé la dose pour que l'enfant survive.", "Walter n'a pas voulu tuer Brock. Il a calculé une dose qui ne mettait pas sa vie en danger. L'objectif était d'éliminer Gus Fring qui voulait les tuer tous les deux.", "Walter White a empoisonné un enfant de 8 ans en secret. Il a regardé Jesse s'effondrer d'inquiétude tout en sachant qu'il en était responsable."),
+  maitresse1: K(1, 'Marème vs Dialika', "Maîtresse d'un homme marié", "Marème aime un homme marié et refuse d'y renoncer. Femme qui assume un amour sincère, ou femme qui détruit le foyer d'une autre sans remords ?", "Dakar. Dialika est mariée à Baye Fall depuis des années. Marème est entrée dans cette équation en sachant pertinemment qu'il était marié.", "Marème n'a pas trahi Dialika. Elle ne lui a fait aucune promesse. C'est Baye Fall qui a fait des vœux et qui les a brisés.", "Marème savait. Elle a quand même choisi de continuer. La liberté individuelle s'arrête là où elle détruit délibérément la vie d'une autre personne."),
+  heritage1: K(1, "Le Fils vs L'Oncle", 'Héritage', "L'oncle a capté l'héritage destiné au fils. Gardien qui a protégé le patrimoine d'un héritier incapable, ou homme qui a dépouillé un endeuillé ?", "Côte d'Ivoire. Le père est mort, laissant derrière lui une propriété et une famille fracturée. L'oncle s'est positionné comme gestionnaire naturel pendant le deuil.", "L'oncle a géré l'héritage parce que le fils était incapable de le faire dans l'immédiat du deuil.", "L'oncle a attendu que son frère soit dans la terre pour mettre la main sur ce qu'il n'avait pas réussi à obtenir de son vivant."),
+  tag1: K(2, 'Tag vs Éric', 'Foot 2 Rue', "Tag fait passer son show personnel avant le collectif. Génie qui transcende le jeu, ou égoïste qui sacrifie son équipe à son ego ?", "Paris, terrain de foot 2 rue. Tag est le joueur le plus talentueux de l'équipe — tout le monde le sait, lui le premier. Éric lui reproche de traiter chaque match comme un show personnel.", "Tag marque les buts qui gagnent les matchs. Sans son talent, l'équipe n'existerait même pas.", "Tag préfère rater un dribble incroyable que réussir une passe simple. Il confond le talent avec le droit d'ignorer les autres."),
+  nuitdesrois1: K(4, 'Roman vs Barbe Noire', 'La Nuit des Rois', "Barbe Noire règne sur la MACA par la peur, au nom de la tradition. Gardien d'un ordre qui évite le chaos, ou tyran qui maquille sa cruauté en coutume ?", "Abidjan, prison de la MACA. Barbe Noire est le chef incontesté de la prison. Son pouvoir repose sur une tradition : chaque nuit, le Roman doit raconter une histoire jusqu'à l'aube. S'il s'arrête, il meurt.", "Barbe Noire a transformé un espace de violence brute en un espace où la parole a une valeur.", "Barbe Noire a inventé une tradition pour justifier son pouvoir de vie et de mort."),
+  topboy1: K(1, 'Sully vs Aaron', 'Top Boy', "Sully a tué un proche au nom du code de la rue. Homme fidèle à des règles qui le dépassent, ou meurtrier qui se cache derrière un code ?", "Summerhouse, Est de Londres. Jamie Tovell avait tout fait pour sortir ses frères Aaron et Stefan de la rue. Quand Dushane a ordonné la mort de Jamie, c'est Sully qui a appuyé sur la gâchette.", "Sully n'a pas assassiné Jamie. Il a exécuté une décision qui dépassait les deux hommes.", "Sully a regardé Jamie dans les yeux et a tiré. Par choix. Jamie essayait de s'en sortir. Aaron n'a plus de frère."),
+  dinercon1: K(1, 'Pignon vs Brochant', 'Le Dîner de Cons', "Pignon, plein de bonnes intentions, a transformé la vie de Brochant en désastre. Innocent qu'on ne peut blâmer, ou homme dont la bêtise fait autant de dégâts qu'une méchanceté ?", "Paris. Brochant a invité Pignon, comptable passionné de maquettes d'allumettes, à son dîner. En quelques heures, Pignon a provoqué la fuite de sa femme, alerté le fisc, révélé une relation extraconjugale et déclenché une série de catastrophes en chaîne.", "Pignon n'a rien fait de mal intentionnellement. C'est Brochant qui a créé ce jeu cruel et méprisable.", "La bonne intention ne suffit pas. Pignon a détruit le mariage de Brochant, alerté le fisc, fait fuir sa maîtresse."),
+  sakho1: K(1, 'Sakho vs Mangane', 'Sakho & Mangane', "Sakho s'affranchit des règles pour résoudre ses enquêtes. Flic qui sert la vérité quand la procédure protège les coupables, ou homme qui se croit au-dessus de la loi ?", "Dakar, Sénégal. Sakho a l'habitude de contourner les règles quand il estime que le résultat est juste. Il s'introduit illégalement, il intimide des témoins, il manipule les procédures.", "Sakho attrape les coupables que la procédure laisserait filer. Dans un système judiciaire imparfait, un flic qui joue selon les mêmes règles que les criminels est parfois le seul qui peut gagner.", "Si chaque flic décide seul quelles lois il respecte, le droit n'existe plus."),
+  annalise1: K(1, 'Annalise vs Michaela', 'Murder', "Annalise se sert de ses étudiants pour survivre. Femme brisée qui fait ce qu'il faut pour ne pas sombrer, ou manipulatrice qui sacrifie les plus jeunes ?", "Philadelphie, faculté de droit. Annalise Keating a sélectionné Michaela et quatre autres étudiants pour travailler sur ses affaires réelles. Ce qu'ils ne savaient pas : ils allaient devenir des complices.", "Annalise a donné à ses étudiants ce qu'aucune école de droit ne leur aurait donné : une formation dans le feu, une compréhension de la justice dans sa réalité brutale.", "Annalise a recruté des étudiants vulnérables, elle les a rendus complices de ses propres crimes, et elle a utilisé leur loyauté comme bouclier."),
+  bloom1: K(1, 'Bloom vs Icy', 'Les Winx', "Bloom doit ses pouvoirs à son sang, pas à son mérite. Élue légitime qui assume son destin, ou héroïne qui se pare d'une grandeur qu'elle n'a pas gagnée ?", "Alfea, école des fées. Bloom a grandi en pensant être une humaine ordinaire avant de découvrir qu'elle est la princesse de la planète Domino et porteuse du Feu du Destin. Icy lui reproche de se poser en héroïne alors que tout ce qu'elle a, elle le doit à sa naissance et au hasard, pas à son travail ou son mérite.", "Bloom n'a pas choisi ses origines, mais elle a choisi d'assumer la responsabilité qui venait avec. Elle aurait pu fuir. Elle s'est battue.", "Bloom arrive à Alfea sans formation, sans effort préalable, et s'impose comme la plus puissante grâce à des pouvoirs innés. Elle représente exactement ce que le mérite devrait combattre : le privilège de naissance déguisé en destin."),
+  who2: K(1, 'Wilson vs Le Groupe', 'WHO', "Wilson sait des choses qu'il ne devrait pas savoir. Esprit visionnaire qui voit avant les autres, ou homme qui cache la source de son avance ?", "Personne ne le suspecte. Il est discret, posé, toujours à sa place. C'est exactement ce qui pose problème.", "Être intelligent dans un groupe ce n'est pas une preuve de trahison. C'est une qualité qu'on lui reproche parce qu'on n'en a pas.", "Il anticipe tout. Il sait avant les autres. Il ne pose jamais les mauvaises questions — parce qu'il connaît déjà les réponses."),
+};
+
+var CHARGES = {
+  snowfall1: {acc:"La communauté de South Central", def:"Franklin", re:"Franklin aurait préféré prospérer sur la destruction des siens plutôt que de sauver son quartier — un esprit brillant pour qui réussir comptait plus qu'appartenir."},
+  leconkr1: {acc:"Les parents d'élèves", def:"Na Hwa-jin", re:"Na Hwa-jin imposerait l'ordre par la peur et la force, convaincu que protéger les innocents autorise tout — quitte à devenir lui-même la violence qu'il traque."},
+  nemesis1: {acc:"Candice", def:"Ebony", re:"Ebony aurait préféré son couple à la vérité — une femme qui, par amour ou par confort, a couvert les crimes de son mari et laissé faire."},
+  blood1: {acc:"Kemi", def:"Sarah", re:"Sarah aurait fait porter le poids de son acte à une autre — une femme qui, pour échapper aux conséquences, a enchaîné son amie à un secret capable de la détruire."},
+  tommy1: {acc:"Arthur", def:"Tommy", re:"Tommy exigerait des siens qu'ils saignent pour ses guerres — un stratège génial persuadé que les mener au sommet vaut bien quelques vies sacrifiées."},
+  lupin1: {acc:"Hubert", def:"Assane", re:"Assane se croirait au-dessus des règles parce qu'il a souffert — un homme brillant qui maquille en quête de justice une vie de vols, au risque d'y entraîner ses proches."},
+  valide1: {acc:"William", def:"Apash", re:"Apash aurait renié son mentor et les siens pour ne pas quitter le sommet — un homme persuadé qu'arrivé là-haut, la loyauté devient un luxe qu'on ne peut plus s'offrir."},
+  ghost_power: {acc:"Le ministère public", def:"Ghost", re:"Ghost se servirait de l'amour des siens comme d'une excuse — un homme dont la soif de respectabilité a sacrifié, un à un, ceux qu'il jurait protéger."},
+  walter1: {acc:"Jesse", def:"Walter", re:"Walter aurait masqué sa soif de pouvoir derrière sa famille — un homme humilié qui a empoisonné un enfant et tout détruit parce qu'au fond, il aimait ça."},
+  maitresse1: {acc:"Dialika", def:"Marème", re:"Marème ferait passer son désir avant la vie d'une famille — une femme qui, au nom de l'amour, s'installe dans le foyer d'une autre et refuse d'en mesurer le prix."},
+  heritage1: {acc:"Le fils", def:"L'oncle", re:"L'oncle aurait profité du deuil pour s'emparer de ce qui revenait au fils — un homme qui justifie sa mainmise par la prudence quand d'autres y voient une trahison."},
+  tag1: {acc:"Éric", def:"Tag", re:"Tag ferait passer son talent avant les siens — un joueur d'exception persuadé que son génie l'autorise à jouer pour lui plutôt que pour l'équipe."},
+  nuitdesrois1: {acc:"Roman", def:"Barbe Noire", re:"Barbe Noire aurait fait de la tradition l'instrument de sa domination — un homme qui impose la terreur en prétendant servir un ordre plus grand que lui."},
+  topboy1: {acc:"Aaron", def:"Sully", re:"Sully aurait placé la loyauté à la rue au-dessus de toute morale — un homme capable de tuer les siens en se persuadant que le code l'exigeait."},
+  dinercon1: {acc:"Brochant", def:"Pignon", re:"Pignon se réfugierait derrière sa bonne foi — un homme persuadé de bien faire qui détruit tout sur son passage sans jamais en répondre."},
+  sakho1: {acc:"Mangane", def:"Sakho", re:"Sakho déciderait seul de ce qui est juste — un policier convaincu que sa quête de vérité l'autorise à piétiner les règles qu'il est censé incarner."},
+  annalise1: {acc:"Michaela", def:"Annalise", re:"Annalise transformerait ceux qu'elle devrait protéger en boucliers — une femme d'un talent rare qui, pour sauver sa peau, expose ses étudiants sans jamais l'assumer."},
+  bloom1: {acc:"Icy", def:"Bloom", re:"Bloom fonderait sa légitimité sur un héritage — une héroïne qui se réclame d'une grandeur reçue à la naissance plutôt que conquise par ses actes."},
+  who2: {acc:"Le groupe", def:"Wilson", re:"Wilson dissimulerait l'origine de ce qu'il sait — un homme qui prend l'ascendant sur le groupe grâce à un savoir qu'il refuse d'expliquer."},
+};
+
+var caseKeys = Object.keys(ALL_CASES);
+caseKeys.forEach(function(k) { CASES[k] = ALL_CASES[k]; if (CHARGES[k]) { CASES[k].re = CHARGES[k].re; CASES[k].acc = CHARGES[k].acc; CASES[k].def = CHARGES[k].def; } });
+applyAdminCases();
+caseKeys = Object.keys(CASES);
+var allSeries = [];
+caseKeys.forEach(function(k) {
+  var t = CASES[k].t;
+  if (allSeries.indexOf(t) === -1) allSeries.push(t);
+});
+
+// ======================
+// FONCTIONS UTILITAIRES
+// ======================
+// Pages légales
+function openLegal(page, from) { window.legalReturn = from || 'profil'; go(page); }
+function closeLegal() {
+  var r = window.legalReturn || 'profil';
+  if (r === 'profil') { switchTab('profil'); } else { go(r); }
+}
+
+function go(id) {
+  document.querySelectorAll('.P').forEach(function(p) { p.classList.remove('on'); });
+  var el = document.getElementById(id);
+  if (!el) { id = 'splash'; el = document.getElementById('splash'); }
+  if (el) el.classList.add('on');
+  if (id === 'client-select') {
+    try {
+      var cards = document.getElementById('client-cards');
+      if (cards && cards.children.length === 0 && typeof buildClientSelect === 'function') buildClientSelect();
+    } catch(e) {}
+  }
+}
+
+function switchTab(id) {
+  if (currentRoom && id !== 'home' && id !== 'verdicts' && id !== 'profil' && id !== 'deco' && id !== 'mmh') { leaveDuel(); }
+  go(id);
+  if (id === 'profil') { buildProfile(); loadProfile(); }
+  if (id === 'home') { buildHome(); }
+  if (id === 'deco') { buildDeco(); }
+  if (id === 'mmh') { buildMm(); }
+}
+
+function setUid(e) { myUid = e.replace(/[^a-zA-Z0-9]/g, '_'); }
+
+function saveSession() {
+  try { localStorage.setItem('dbrief_user', JSON.stringify(Object.assign({ uid: myUid }, me))); } catch(e) {}
+}
+
+function hashPwd(s) {
+  var h = 0;
+  for (var i = 0; i < s.length; i++) { h = ((h << 5) - h) + s.charCodeAt(i); h = h & h; }
+  return 'h' + Math.abs(h).toString(36);
+}
+
+function cleanMsg(t) {
+  if (!t) return '';
+  return String(t).replace(/<[^>]*>/g, '').substring(0, 5000);
+}
+
+function uR(id, f) {
+  var el = document.getElementById(id);
+  if (el) el.setAttribute('stroke-dashoffset', String(RC * (1 - f)));
+}
+
+function fT(s) {
+  return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+}
+
+function genCode() { return 'CAB-' + Math.random().toString(36).substr(2, 4).toUpperCase(); }
+
+function waitDb(cb) {
+  if (window.db) { cb(); return; }
+  var r = 0;
+  var w = setInterval(function() {
+    r++;
+    if (window.db) { clearInterval(w); cb(); }
+    else if (r > 20) { clearInterval(w); }
+  }, 500);
+}
+
+// ======================
+// DUEL DU JOUR — charger depuis Firebase
+// ======================
+function loadDuelDuJour(cb) {
+  if (window.db) {
+    window.db.ref('duel_du_jour').once('value', function(snap) {
+      var val = snap.val();
+      if (val && CASES[val]) { duelDuJour = val; }
+      cb();
+    });
+  } else {
+    cb();
+  }
+}
+
+// ======================
+// BUILD HOME — Duel du Jour en premier, puis favoris, puis reste
+// ======================
+var IMGS = {"c-annalise":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA5NiA5NiIgd2lkdGg9Ijk2IiBoZWlnaHQ9Ijk2Ij48ZGVmcz48Y2xpcFBhdGggaWQ9InIiPjxjaXJjbGUgY3g9IjQ4IiBjeT0iNDgiIHI9IjQ4Ii8+PC9jbGlwUGF0aD48L2RlZnM+PGcgY2xpcC1wYXRoPSJ1cmwoI3IpIj48cmVjdCB3aWR0aD0iOTYiIGhlaWdodD0iOTYiIGZpbGw9IiNlNWNkZDQiLz48cGF0aCBkPSJNMTIgMTAwIFExNCA3MCA0OCA2OCBRODIgNzAgODQgMTAwWiIgZmlsbD0iIzhCMUMzQSIvPjxyZWN0IHg9IjQyIiB5PSI1NiIgd2lkdGg9IjEyIiBoZWlnaHQ9IjE0IiByeD0iNCIgZmlsbD0iIzhCMUMzQSIvPjxlbGxpcHNlIGN4PSI0OCIgY3k9IjQyIiByeD0iMTUiIHJ5PSIxOCIgZmlsbD0iIzhCMUMzQSIvPjxwYXRoIGQ9Ik0zMSAzOCBRMzAgNjIgMzYgNjYgTDM2IDQwIFogTTY1IDM4IFE2NiA2MiA2MCA2NiBMNjAgNDAgWiIgZmlsbD0iIzhCMUMzQSIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2YxZTRlNyIgc3Ryb2tlLXdpZHRoPSIyIj48Y2lyY2xlIGN4PSI0MiIgY3k9IjQwIiByPSI1Ii8+PGNpcmNsZSBjeD0iNTQiIGN5PSI0MCIgcj0iNSIvPjxwYXRoIGQ9Ik00NyA0MGgyIi8+PC9nPjwvZz48L3N2Zz4=","c-apash":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA5NiA5NiIgd2lkdGg9Ijk2IiBoZWlnaHQ9Ijk2Ij48ZGVmcz48Y2xpcFBhdGggaWQ9InIiPjxjaXJjbGUgY3g9IjQ4IiBjeT0iNDgiIHI9IjQ4Ii8+PC9jbGlwUGF0aD48L2RlZnM+PGcgY2xpcC1wYXRoPSJ1cmwoI3IpIj48cmVjdCB3aWR0aD0iOTYiIGhlaWdodD0iOTYiIGZpbGw9IiNlMmQzY2EiLz48cGF0aCBkPSJNMTIgMTAwIFExNCA3MCA0OCA2OCBRODIgNzAgODQgMTAwWiIgZmlsbD0iIzdBMzUxMCIvPjxyZWN0IHg9IjQyIiB5PSI1NiIgd2lkdGg9IjEyIiBoZWlnaHQ9IjE0IiByeD0iNCIgZmlsbD0iIzdBMzUxMCIvPjxlbGxpcHNlIGN4PSI0OCIgY3k9IjQyIiByeD0iMTUiIHJ5PSIxOCIgZmlsbD0iIzdBMzUxMCIvPjxwYXRoIGQ9Ik0zMiA0MCBRMzIgMjAgNDggMjAgUTY0IDIwIDY0IDQwIiBmaWxsPSJub25lIiBzdHJva2U9IiM3QTM1MTAiIHN0cm9rZS13aWR0aD0iNCIvPjxyZWN0IHg9IjI4IiB5PSIzNiIgd2lkdGg9IjgiIGhlaWdodD0iMTIiIHJ4PSIzIiBmaWxsPSIjN0EzNTEwIi8+PHJlY3QgeD0iNjAiIHk9IjM2IiB3aWR0aD0iOCIgaGVpZ2h0PSIxMiIgcng9IjMiIGZpbGw9IiM3QTM1MTAiLz48L2c+PC9zdmc+","c-assane":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA5NiA5NiIgd2lkdGg9Ijk2IiBoZWlnaHQ9Ijk2Ij48ZGVmcz48Y2xpcFBhdGggaWQ9InIiPjxjaXJjbGUgY3g9IjQ4IiBjeT0iNDgiIHI9IjQ4Ii8+PC9jbGlwUGF0aD48L2RlZnM+PGcgY2xpcC1wYXRoPSJ1cmwoI3IpIj48cmVjdCB3aWR0aD0iOTYiIGhlaWdodD0iOTYiIGZpbGw9IiNjZGQ3ZTYiLz48cGF0aCBkPSJNMTIgMTAwIFExNCA3MCA0OCA2OCBRODIgNzAgODQgMTAwWiIgZmlsbD0iIzFCNEE4QyIvPjxyZWN0IHg9IjQyIiB5PSI1NiIgd2lkdGg9IjEyIiBoZWlnaHQ9IjE0IiByeD0iNCIgZmlsbD0iIzFCNEE4QyIvPjxlbGxpcHNlIGN4PSI0OCIgY3k9IjQyIiByeD0iMTUiIHJ5PSIxOCIgZmlsbD0iIzFCNEE4QyIvPjxyZWN0IHg9IjM0IiB5PSIyMCIgd2lkdGg9IjI4IiBoZWlnaHQ9IjYiIHJ4PSIzIiBmaWxsPSIjMUI0QThDIi8+PHJlY3QgeD0iMzkiIHk9IjEwIiB3aWR0aD0iMTgiIGhlaWdodD0iMTQiIHJ4PSI0IiBmaWxsPSIjMUI0QThDIi8+PC9nPjwvc3ZnPg==","c-ebony":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA5NiA5NiIgd2lkdGg9Ijk2IiBoZWlnaHQ9Ijk2Ij48ZGVmcz48Y2xpcFBhdGggaWQ9InIiPjxjaXJjbGUgY3g9IjQ4IiBjeT0iNDgiIHI9IjQ4Ii8+PC9jbGlwUGF0aD48L2RlZnM+PGcgY2xpcC1wYXRoPSJ1cmwoI3IpIj48cmVjdCB3aWR0aD0iOTYiIGhlaWdodD0iOTYiIGZpbGw9IiNkYmNhZDMiLz48cGF0aCBkPSJNMTIgMTAwIFExNCA3MCA0OCA2OCBRODIgNzAgODQgMTAwWiIgZmlsbD0iIzVBMTAzOCIvPjxyZWN0IHg9IjQyIiB5PSI1NiIgd2lkdGg9IjEyIiBoZWlnaHQ9IjE0IiByeD0iNCIgZmlsbD0iIzVBMTAzOCIvPjxlbGxpcHNlIGN4PSI0OCIgY3k9IjQyIiByeD0iMTUiIHJ5PSIxOCIgZmlsbD0iIzVBMTAzOCIvPjxwYXRoIGQ9Ik0zMSAzNiBRMzAgNzAgMzggNzYgTDQwIDQwIFogTTY1IDM2IFE2NiA3MCA1OCA3NiBMNTYgNDAgWiIgZmlsbD0iIzVBMTAzOCIvPjxwYXRoIGQ9Ik0zNCAzMiBRNDggMTQgNjIgMzIgUTQ4IDI0IDM0IDMyWiIgZmlsbD0iIzVBMTAzOCIvPjwvZz48L3N2Zz4=","c-franklin":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA5NiA5NiIgd2lkdGg9Ijk2IiBoZWlnaHQ9Ijk2Ij48ZGVmcz48Y2xpcFBhdGggaWQ9InIiPjxjaXJjbGUgY3g9IjQ4IiBjeT0iNDgiIHI9IjQ4Ii8+PC9jbGlwUGF0aD48L2RlZnM+PGcgY2xpcC1wYXRoPSJ1cmwoI3IpIj48cmVjdCB3aWR0aD0iOTYiIGhlaWdodD0iOTYiIGZpbGw9IiNlOWQxY2IiLz48cGF0aCBkPSJNMTIgMTAwIFExNCA3MCA0OCA2OCBRODIgNzAgODQgMTAwWiIgZmlsbD0iIzlBMkQxNCIvPjxyZWN0IHg9IjQyIiB5PSI1NiIgd2lkdGg9IjEyIiBoZWlnaHQ9IjE0IiByeD0iNCIgZmlsbD0iIzlBMkQxNCIvPjxlbGxpcHNlIGN4PSI0OCIgY3k9IjQyIiByeD0iMTUiIHJ5PSIxOCIgZmlsbD0iIzlBMkQxNCIvPjxwYXRoIGQ9Ik0zMyAzMyBRMzMgMTggNDggMTggUTYzIDE4IDYzIDMzIFoiIGZpbGw9IiM5QTJEMTQiLz48cmVjdCB4PSIzMiIgeT0iMzEiIHdpZHRoPSIzMiIgaGVpZ2h0PSI2IiByeD0iMyIgZmlsbD0iI2YzZTZlMyIvPjwvZz48L3N2Zz4=","c-ghost":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA5NiA5NiIgd2lkdGg9Ijk2IiBoZWlnaHQ9Ijk2Ij48ZGVmcz48Y2xpcFBhdGggaWQ9InIiPjxjaXJjbGUgY3g9IjQ4IiBjeT0iNDgiIHI9IjQ4Ii8+PC9jbGlwUGF0aD48L2RlZnM+PGcgY2xpcC1wYXRoPSJ1cmwoI3IpIj48cmVjdCB3aWR0aD0iOTYiIGhlaWdodD0iOTYiIGZpbGw9IiNkYmQxZTkiLz48cGF0aCBkPSJNMTIgMTAwIFExNCA3MCA0OCA2OCBRODIgNzAgODQgMTAwWiIgZmlsbD0iIzVCMkQ5QSIvPjxyZWN0IHg9IjQyIiB5PSI1NiIgd2lkdGg9IjEyIiBoZWlnaHQ9IjE0IiByeD0iNCIgZmlsbD0iIzVCMkQ5QSIvPjxlbGxpcHNlIGN4PSI0OCIgY3k9IjQyIiByeD0iMTUiIHJ5PSIxOCIgZmlsbD0iIzVCMkQ5QSIvPjxwYXRoIGQ9Ik00MCA2NiBMNDggNzggTDU2IDY2IFoiIGZpbGw9IiNlYmU2ZjMiLz48L2c+PC9zdmc+","c-nahwajin":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA5NiA5NiIgd2lkdGg9Ijk2IiBoZWlnaHQ9Ijk2Ij48ZGVmcz48Y2xpcFBhdGggaWQ9InIiPjxjaXJjbGUgY3g9IjQ4IiBjeT0iNDgiIHI9IjQ4Ii8+PC9jbGlwUGF0aD48L2RlZnM+PGcgY2xpcC1wYXRoPSJ1cmwoI3IpIj48cmVjdCB3aWR0aD0iOTYiIGhlaWdodD0iOTYiIGZpbGw9IiNkM2Q4ZTAiLz48cGF0aCBkPSJNMTIgMTAwIFExNCA3MCA0OCA2OCBRODIgNzAgODQgMTAwWiIgZmlsbD0iIzM4NEU3MiIvPjxyZWN0IHg9IjQyIiB5PSI1NiIgd2lkdGg9IjEyIiBoZWlnaHQ9IjE0IiByeD0iNCIgZmlsbD0iIzM4NEU3MiIvPjxlbGxpcHNlIGN4PSI0OCIgY3k9IjQyIiByeD0iMTUiIHJ5PSIxOCIgZmlsbD0iIzM4NEU3MiIvPjxjaXJjbGUgY3g9IjQ4IiBjeT0iMTUiIHI9IjciIGZpbGw9IiMzODRFNzIiLz48cGF0aCBkPSJNMzMgMzYgUTM0IDIwIDQ4IDIwIFE2MiAyMCA2MyAzNiBRNTYgMjggNDggMjggUTQwIDI4IDMzIDM2WiIgZmlsbD0iIzM4NEU3MiIvPjwvZz48L3N2Zz4=","c-sakho":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA5NiA5NiIgd2lkdGg9Ijk2IiBoZWlnaHQ9Ijk2Ij48ZGVmcz48Y2xpcFBhdGggaWQ9InIiPjxjaXJjbGUgY3g9IjQ4IiBjeT0iNDgiIHI9IjQ4Ii8+PC9jbGlwUGF0aD48L2RlZnM+PGcgY2xpcC1wYXRoPSJ1cmwoI3IpIj48cmVjdCB3aWR0aD0iOTYiIGhlaWdodD0iOTYiIGZpbGw9IiNjYWRjZGYiLz48cGF0aCBkPSJNMTIgMTAwIFExNCA3MCA0OCA2OCBRODIgNzAgODQgMTAwWiIgZmlsbD0iIzEwNjA2QyIvPjxyZWN0IHg9IjQyIiB5PSI1NiIgd2lkdGg9IjEyIiBoZWlnaHQ9IjE0IiByeD0iNCIgZmlsbD0iIzEwNjA2QyIvPjxlbGxpcHNlIGN4PSI0OCIgY3k9IjQyIiByeD0iMTUiIHJ5PSIxOCIgZmlsbD0iIzEwNjA2QyIvPjxwYXRoIGQ9Ik0zMyAzMSBRNDggMTcgNjMgMzEgWiIgZmlsbD0iIzEwNjA2QyIvPjxyZWN0IHg9IjMxIiB5PSIzMCIgd2lkdGg9IjM0IiBoZWlnaHQ9IjQiIHJ4PSIyIiBmaWxsPSIjMTA2MDZDIi8+PGNpcmNsZSBjeD0iNDgiIGN5PSIyNSIgcj0iMi41IiBmaWxsPSIjZTJlY2VkIi8+PC9nPjwvc3ZnPg==","c-sully":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA5NiA5NiIgd2lkdGg9Ijk2IiBoZWlnaHQ9Ijk2Ij48ZGVmcz48Y2xpcFBhdGggaWQ9InIiPjxjaXJjbGUgY3g9IjQ4IiBjeT0iNDgiIHI9IjQ4Ii8+PC9jbGlwUGF0aD48L2RlZnM+PGcgY2xpcC1wYXRoPSJ1cmwoI3IpIj48cmVjdCB3aWR0aD0iOTYiIGhlaWdodD0iOTYiIGZpbGw9IiNjZGRiZDIiLz48cGF0aCBkPSJNMTIgMTAwIFExNCA3MCA0OCA2OCBRODIgNzAgODQgMTAwWiIgZmlsbD0iIzFBNUMzMiIvPjxyZWN0IHg9IjQyIiB5PSI1NiIgd2lkdGg9IjEyIiBoZWlnaHQ9IjE0IiByeD0iNCIgZmlsbD0iIzFBNUMzMiIvPjxlbGxpcHNlIGN4PSI0OCIgY3k9IjQyIiByeD0iMTUiIHJ5PSIxOCIgZmlsbD0iIzFBNUMzMiIvPjxwYXRoIGQ9Ik0zMiAzMyBRNDggMTYgNjQgMzMgWiIgZmlsbD0iIzFBNUMzMiIvPjxyZWN0IHg9IjMwIiB5PSIzMSIgd2lkdGg9IjM2IiBoZWlnaHQ9IjUiIHJ4PSIyLjUiIGZpbGw9IiMxQTVDMzIiLz48L2c+PC9zdmc+","c-tommy":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA5NiA5NiIgd2lkdGg9Ijk2IiBoZWlnaHQ9Ijk2Ij48ZGVmcz48Y2xpcFBhdGggaWQ9InIiPjxjaXJjbGUgY3g9IjQ4IiBjeT0iNDgiIHI9IjQ4Ii8+PC9jbGlwUGF0aD48L2RlZnM+PGcgY2xpcC1wYXRoPSJ1cmwoI3IpIj48cmVjdCB3aWR0aD0iOTYiIGhlaWdodD0iOTYiIGZpbGw9IiNkNGQ0ZDciLz48cGF0aCBkPSJNMTIgMTAwIFExNCA3MCA0OCA2OCBRODIgNzAgODQgMTAwWiIgZmlsbD0iIzNBM0E0OCIvPjxyZWN0IHg9IjQyIiB5PSI1NiIgd2lkdGg9IjEyIiBoZWlnaHQ9IjE0IiByeD0iNCIgZmlsbD0iIzNBM0E0OCIvPjxlbGxpcHNlIGN4PSI0OCIgY3k9IjQyIiByeD0iMTUiIHJ5PSIxOCIgZmlsbD0iIzNBM0E0OCIvPjxwYXRoIGQ9Ik0zMiAzNCBRMzYgMjAgNTIgMjEgUTY0IDIyIDY1IDM0IFoiIGZpbGw9IiMzQTNBNDgiLz48cGF0aCBkPSJNNTIgMzEgSDcwIEw2NiAzNiBINTJaIiBmaWxsPSIjM0EzQTQ4Ii8+PC9nPjwvc3ZnPg==","c-walter":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA5NiA5NiIgd2lkdGg9Ijk2IiBoZWlnaHQ9Ijk2Ij48ZGVmcz48Y2xpcFBhdGggaWQ9InIiPjxjaXJjbGUgY3g9IjQ4IiBjeT0iNDgiIHI9IjQ4Ii8+PC9jbGlwUGF0aD48L2RlZnM+PGcgY2xpcC1wYXRoPSJ1cmwoI3IpIj48cmVjdCB3aWR0aD0iOTYiIGhlaWdodD0iOTYiIGZpbGw9IiNjZGRmZDIiLz48cGF0aCBkPSJNMTIgMTAwIFExNCA3MCA0OCA2OCBRODIgNzAgODQgMTAwWiIgZmlsbD0iIzFBNkMzMiIvPjxyZWN0IHg9IjQyIiB5PSI1NiIgd2lkdGg9IjEyIiBoZWlnaHQ9IjE0IiByeD0iNCIgZmlsbD0iIzFBNkMzMiIvPjxlbGxpcHNlIGN4PSI0OCIgY3k9IjQyIiByeD0iMTUiIHJ5PSIxOCIgZmlsbD0iIzFBNkMzMiIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2U0ZWRlNiIgc3Ryb2tlLXdpZHRoPSIyIj48cmVjdCB4PSIzNyIgeT0iMzYiIHdpZHRoPSIxMCIgaGVpZ2h0PSI4IiByeD0iMiIvPjxyZWN0IHg9IjQ5IiB5PSIzNiIgd2lkdGg9IjEwIiBoZWlnaHQ9IjgiIHJ4PSIyIi8+PHBhdGggZD0iTTQ3IDQwaDIiLz48L2c+PC9nPjwvc3ZnPg==","c-wilson":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA5NiA5NiIgd2lkdGg9Ijk2IiBoZWlnaHQ9Ijk2Ij48ZGVmcz48Y2xpcFBhdGggaWQ9InIiPjxjaXJjbGUgY3g9IjQ4IiBjeT0iNDgiIHI9IjQ4Ii8+PC9jbGlwUGF0aD48L2RlZnM+PGcgY2xpcC1wYXRoPSJ1cmwoI3IpIj48cmVjdCB3aWR0aD0iOTYiIGhlaWdodD0iOTYiIGZpbGw9IiNkYmQ2Y2EiLz48cGF0aCBkPSJNMTIgMTAwIFExNCA3MCA0OCA2OCBRODIgNzAgODQgMTAwWiIgZmlsbD0iIzVBNDUxMCIvPjxyZWN0IHg9IjQyIiB5PSI1NiIgd2lkdGg9IjEyIiBoZWlnaHQ9IjE0IiByeD0iNCIgZmlsbD0iIzVBNDUxMCIvPjxlbGxpcHNlIGN4PSI0OCIgY3k9IjQyIiByeD0iMTUiIHJ5PSIxOCIgZmlsbD0iIzVBNDUxMCIvPjxwYXRoIGQ9Ik0zNCAzNCBRMzQgMjAgNDggMjAgUTYyIDIwIDYyIDM0IFE1NCAyNyA0OCAyOCBRNDIgMjcgMzQgMzRaIiBmaWxsPSIjNUE0NTEwIi8+PHBhdGggZD0iTTM4IDcwIEw0OCA4MCBMNTggNzAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ViZTllMiIgc3Ryb2tlLXdpZHRoPSIyLjUiLz48L2c+PC9zdmc+","i-camera":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyOCAyOCIgd2lkdGg9IjI4IiBoZWlnaHQ9IjI4Ij48cmVjdCBmaWxsPSJub25lIiBzdHJva2U9IiMxNDE0MUYiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiB4PSIzIiB5PSI4IiB3aWR0aD0iMTYiIGhlaWdodD0iMTIiIHJ4PSIzIi8+PHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTQxNDFGIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgZD0iTTE5IDEyIEwyNSA5IFYxOSBMMTkgMTYiLz48L3N2Zz4=","i-doc":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyOCAyOCIgd2lkdGg9IjI4IiBoZWlnaHQ9IjI4Ij48cGF0aCBmaWxsPSJub25lIiBzdHJva2U9IiMxNDE0MUYiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBkPSJNNyAzIEgxNyBMMjIgOCBWMjUgSDcgWiIvPjxwYXRoIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzE0MTQxRiIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGQ9Ik0xNyAzIFY4IEgyMiBNMTEgMTQgSDE4IE0xMSAxOCBIMTgiLz48L3N2Zz4=","i-expertise":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyOCAyOCIgd2lkdGg9IjI4IiBoZWlnaHQ9IjI4Ij48Y2lyY2xlIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzE0MTQxRiIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGN4PSIxMiIgY3k9IjEyIiByPSI3Ii8+PHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTQxNDFGIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgZD0iTTE3LjUgMTcuNSBMMjQgMjQiLz48L3N2Zz4=","i-facture":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyOCAyOCIgd2lkdGg9IjI4IiBoZWlnaHQ9IjI4Ij48cGF0aCBmaWxsPSJub25lIiBzdHJva2U9IiMxNDE0MUYiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBkPSJNNyAzIEgyMSBWMjUgTDE4IDIzIEwxNCAyNSBMMTAgMjMgTDcgMjUgWiIvPjxwYXRoIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzE0MTQxRiIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGQ9Ik0xMSA5IEgxNyBNMTEgMTMgSDE3IE0xMSAxNyBIMTUiLz48L3N2Zz4=","i-phone":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyOCAyOCIgd2lkdGg9IjI4IiBoZWlnaHQ9IjI4Ij48cmVjdCBmaWxsPSJub25lIiBzdHJva2U9IiMxNDE0MUYiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiB4PSI4IiB5PSIzIiB3aWR0aD0iMTIiIGhlaWdodD0iMjIiIHJ4PSIzIi8+PHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTQxNDFGIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgZD0iTTEyIDIxIEgxNiIvPjwvc3ZnPg==","i-police":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyOCAyOCIgd2lkdGg9IjI4IiBoZWlnaHQ9IjI4Ij48cGF0aCBmaWxsPSJub25lIiBzdHJva2U9IiMxNDE0MUYiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBkPSJNMTQgMyBMMjMgNyBWMTQgUTIzIDIxIDE0IDI1IFE1IDIxIDUgMTQgVjcgWiIvPjxwYXRoIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzE0MTQxRiIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGQ9Ik0xMCAxNCBsMyAzIGw1IC02Ii8+PC9zdmc+","i-temoin":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyOCAyOCIgd2lkdGg9IjI4IiBoZWlnaHQ9IjI4Ij48cGF0aCBmaWxsPSJub25lIiBzdHJva2U9IiMxNDE0MUYiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBkPSJNNSA2IEgyMyBWMTggSDEzIEw4IDIzIFYxOCBINSBaIi8+PHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTQxNDFGIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgZD0iTTEwIDExIEgxOCBNMTAgMTQgSDE1Ii8+PC9zdmc+"};
+
+function avatarImg(id, size, extra) {
+  return '<img src="' + IMGS['c-' + id] + '" width="' + size + '" height="' + size + '" alt="" style="width:' + size + 'px;height:' + size + 'px;border-radius:50%;flex:0 0 auto;display:block;' + (extra || '') + '">';
+}
+
+function pieceIcon(txt) {
+  var t = String(txt).split(':')[0].toLowerCase();
+  var k = 'doc';
+  if (/police|gendarm|proc[èe]s/.test(t)) k = 'police';
+  else if (/cam[ée]ra|vid[ée]o|surveillance/.test(t)) k = 'camera';
+  else if (/t[ée]l[ée]phon|appel|sms|message/.test(t)) k = 'phone';
+  else if (/facture|ticket|registre|re[cç]u|paiement|banc|compt|bordereau/.test(t)) k = 'facture';
+  else if (/expert|toxico|analyse|autopsie|m[ée]dic|h[ôo]pital|laborat|balistique/.test(t)) k = 'expertise';
+  else if (/t[ée]moin|gardien|voisin|directrice|directeur|chauffeur|serveur|[ée]pouse|employ|installateur|fabricant/.test(t)) k = 'temoin';
+  return k;
+}
+
+function enqProg(id) { var p = (me.prog && me.prog[id]) || 0; return p > ENQ_LEVELS ? ENQ_LEVELS : p; }
+
+var DECO = [
+  { nom: "Attaque personnelle", aka: "ad hominem",
+    def: "On s'en prend à la personne qui parle au lieu de répondre à ce qu'elle dit. L'idée reste debout, mais on espère que l'auditoire oubliera de l'examiner.",
+    repere: "Demande-toi : la réponse parle-t-elle de l'idée ou de la personne ? Un défaut, un passé ou un physique ne prouvent jamais qu'un argument est faux.",
+    ex: "« Tu veux limiter les écrans le soir ? Tu portes des lunettes depuis l'âge de 6 ans, tu ne comprends rien aux jeunes. »",
+    exa: "Les lunettes n'ont aucun rapport avec la valeur de l'argument. L'attaque vise la personne, pas la proposition.",
+    exo: { t: "Maître Roche plaide que les pièces ont été obtenues sans mandat. L'accusation répond : « Ce juriste a déjà perdu trois procès, inutile de l'écouter. »",
+           e: "Ses procès perdus ne disent rien sur la validité de son argument. Il fallait répondre sur le mandat, pas sur l'avocat." },
+    qz: { t: "« Votre calcul est faux ? Venant de quelqu'un qui a redoublé deux fois, permettez-moi de ne pas vous croire. »",
+          e: "Les redoublements de la personne ne démontrent pas que son calcul est faux : c'est une attaque personnelle." } },
+  { nom: "Homme de paille", aka: "straw man",
+    def: "On déforme la position de l'autre pour la rendre plus extrême, puis on attaque cette version déformée, bien plus facile à battre.",
+    repere: "Compare ce que l'autre a réellement dit avec ce qu'on lui fait dire. Si la version attaquée est plus radicale, c'est un homme de paille.",
+    ex: "— « Je voudrais qu'on rende le parking de l'école payant le week-end. » — « Donc tu veux que les familles ne puissent plus jamais aller à l'école ! »",
+    exa: "Payer le parking le week-end n'interdit l'accès à personne. On attaque une idée que l'autre n'a jamais défendue.",
+    exo: { t: "— « Je propose de fermer la salle de sport à 22 h. » — « Alors tu veux interdire aux gens de faire du sport ! »",
+           e: "Fermer à 22 h n'interdit pas le sport : l'autre a transformé la proposition en une interdiction totale pour mieux la combattre." },
+    qz: { t: "— « Le directeur propose de réduire les devoirs le vendredi. » — « Il veut donc que les élèves ne travaillent plus du tout ! »",
+          e: "Réduire les devoirs un jour n'est pas supprimer tout travail : la position a été déformée pour être attaquée plus facilement." } },
+  { nom: "Pente glissante", aka: "slippery slope",
+    def: "On prétend qu'un premier pas entraînera forcément une chaîne de catastrophes, sans prouver aucun des maillons de la chaîne.",
+    repere: "Cherche les « puis », « ensuite », « bientôt ». Chaque étape est-elle démontrée, ou seulement annoncée pour faire peur ? Une chaîne dont chaque maillon est prouvé n'est pas un sophisme.",
+    ex: "« Si on autorise le téléphone en classe, ils ne travailleront plus, ils échoueront aux examens, et il n'y aura bientôt plus d'école. »",
+    exa: "Chaque conséquence est affirmée sans preuve, et chacune est plus grave que la précédente.",
+    exo: { t: "« Si l'on accepte un seul retard, bientôt plus personne ne respectera les horaires, puis l'entreprise fermera. »",
+           e: "Un seul retard n'entraîne pas mécaniquement la fermeture de l'entreprise : la chaîne d'événements n'est jamais démontrée." },
+    qz: { t: "« Si vous acceptez cette modification du contrat, demain on exigera tout, et notre société sera ruinée. »",
+          e: "On passe d'une petite modification à la ruine sans prouver aucune étape intermédiaire : c'est une pente glissante." } },
+  { nom: "Faux dilemme", aka: "fausse alternative",
+    def: "On présente seulement deux options, alors qu'il en existe d'autres, pour forcer le choix de celle que l'on veut.",
+    repere: "Dès que tu entends « soit… soit… » ou « ou bien… ou bien… », cherche une troisième voie. Un vrai choix entre deux options seulement n'est pas un faux dilemme.",
+    ex: "« Soit tu es avec moi, soit tu es contre moi. »",
+    exa: "On peut être d'accord sur certains points, en désaccord sur d'autres, ou neutre. Le choix est volontairement réduit à deux cases.",
+    exo: { t: "« Ou bien vous votez ce budget tel quel, ou bien vous voulez la faillite de la ville. »",
+           e: "Il existe d'autres options : amender le budget, le voter en partie, le renégocier. Seules deux sont présentées." },
+    qz: { t: "« Soit on supprime la pause déjeuner, soit on accepte de perdre des clients. »",
+          e: "On peut aussi réorganiser les horaires ou embaucher. Les deux seules options proposées forcent le choix." } },
+  { nom: "Appel à l'autorité", aka: "ad verecundiam",
+    def: "On tient une affirmation pour vraie parce qu'une personne célèbre ou « compétente » l'a dite, hors de son domaine ou sans donner de preuves.",
+    repere: "Cette personne parle-t-elle de son domaine d'expertise ? Donne-t-elle des preuves, ou seulement son nom ? Citer un vrai expert, dans son domaine et avec ses preuves, n'est pas un sophisme.",
+    ex: "« Cet acteur célèbre dit que ce complément guérit la fatigue, donc c'est vrai. »",
+    exa: "Être acteur ne donne aucune compétence médicale. La notoriété remplace ici la preuve.",
+    exo: { t: "L'avocat conclut : « Le professeur Marchand, célèbre cardiologue, a déclaré que cette clause est parfaitement légale. »",
+           e: "Un cardiologue, même célèbre, n'est pas juriste : sa réputation ne remplace pas une analyse de la clause." },
+    qz: { t: "« Cette cryptomonnaie va monter : mon chirurgien, un homme brillant et très respecté, en a acheté pour 20 000 euros. »",
+          e: "Un chirurgien, aussi brillant soit-il, n'est pas un expert des marchés financiers : on s'appuie sur une autorité hors de son domaine." } },
+  { nom: "Appel à la popularité", aka: "ad populum",
+    def: "On affirme qu'une chose est vraie ou bonne parce que beaucoup de gens le pensent ou le font.",
+    repere: "Méfie-toi de « tout le monde sait que », « tout le monde le fait ». Une idée peut être partagée par des millions de personnes et rester fausse.",
+    ex: "« Dix millions de vues : cette recette est forcément la meilleure. »",
+    exa: "Le nombre de vues mesure l'attention, pas la qualité.",
+    exo: { t: "« Cette formation compte 50 000 inscrits : elle est forcément utile pour trouver un emploi. »",
+           e: "Le nombre d'inscrits mesure la notoriété, pas l'utilité : rien ne prouve que la formation débouche sur un emploi." },
+    qz: { t: "« Ce chanteur est le plus talentueux de sa génération : toute la salle chantait avec lui, c'est bien la preuve. »",
+          e: "Que la salle chante avec lui prouve sa popularité, pas son talent : c'est un appel à la popularité." } },
+  { nom: "Appel à la peur", aka: "appel à l'émotion",
+    def: "On provoque la peur, la pitié ou la colère pour faire accepter une conclusion, à la place de vrais arguments.",
+    repere: "Le discours cherche-t-il à te faire ressentir quelque chose plus qu'à te prouver quelque chose ? Cherche les preuves derrière l'émotion.",
+    ex: "« Signez aujourd'hui, ou vous risquez de tout perdre. Pensez à vos enfants ! »",
+    exa: "Aucun fait n'est donné : seule la peur pousse à agir vite, sans réfléchir.",
+    exo: { t: "« Je ne vous demande pas de signer ce contrat. Je vous demande seulement d'imaginer le visage de vos enfants le jour où vous n'aurez plus de toit. »",
+           e: "Aucun argument sur le contrat : on joue sur l'angoisse de perdre son logement pour pousser à signer." },
+    qz: { t: "« Achetez cette alarme : un cambriolage a lieu toutes les deux minutes. Voulez-vous vraiment que votre famille soit en danger ? »",
+          e: "La peur est utilisée pour pousser à l'achat, sans démontrer que cette alarme est utile : c'est un appel à la peur." } },
+  { nom: "Généralisation hâtive", aka: "induction abusive",
+    def: "On tire une règle générale à partir de trop peu de cas, ou de cas qui ne sont pas représentatifs.",
+    repere: "Combien de cas, exactement ? Les mots « tous », « toujours », « jamais » sont des alertes.",
+    ex: "« Deux serveurs étaient désagréables : les serveurs de cette ville sont tous impolis. »",
+    exa: "Deux personnes ne représentent pas une profession entière.",
+    exo: { t: "« J'ai interrogé quatre voisins de mon immeuble : tous sont contre ce projet. Le quartier est donc unanime. »",
+           e: "Quatre personnes d'un même immeuble ne représentent pas tout un quartier : l'échantillon est trop petit." },
+    qz: { t: "« Trois de mes anciens collègues de la comptabilité étaient désorganisés : je n'embaucherai plus personne venant de ce métier. »",
+          e: "Trois cas ne permettent pas de juger toute une profession : c'est une généralisation hâtive." } },
+  { nom: "Fausse cause", aka: "post hoc, corrélation",
+    def: "On conclut qu'une chose en cause une autre simplement parce qu'elle la précède, ou parce que les deux évoluent ensemble.",
+    repere: "Y a-t-il un lien prouvé ? Ou une simple coïncidence, ou une troisième cause qui explique les deux ?",
+    ex: "« J'ai changé de chaussettes et on a gagné le match : ces chaussettes portent chance. »",
+    exa: "Deux événements successifs ne sont pas forcément liés par une cause.",
+    exo: { t: "« Depuis que la mairie a installé des radars sur cette route, il y a plus d'accidents : les radars provoquent des accidents. »",
+           e: "Les radars sont souvent installés là où il y a déjà beaucoup d'accidents : on confond succession dans le temps et causalité." },
+    qz: { t: "« Depuis que nous avons installé des plantes dans les bureaux, le chiffre d'affaires a progressé de 12 % : l'investissement est déjà rentable. »",
+          e: "Le chiffre d'affaires peut avoir bien d'autres causes : on attribue l'effet à ce qui précède dans le temps. C'est une fausse cause." } },
+  { nom: "Cercle vicieux", aka: "pétition de principe",
+    def: "On utilise comme preuve ce qu'on cherche justement à prouver : la conclusion est déjà cachée dans la raison donnée.",
+    repere: "Remplace la raison par la conclusion : si cela dit la même chose, tu tournes en rond.",
+    ex: "« Ce témoin dit la vérité parce qu'il ne ment jamais. »",
+    exa: "« Il ne ment jamais » revient à dire « il dit la vérité » : rien n'est démontré.",
+    exo: { t: "« Ce médicament est sûr, parce qu'il ne présente aucun danger pour la santé. »",
+           e: "« Aucun danger pour la santé » revient à dire « sûr » : la raison répète la conclusion." },
+    qz: { t: "« Cet article est crédible : il est rédigé par des journalistes dignes de foi. »",
+          e: "« Dignes de foi » revient à dire « crédibles » : la raison répète la conclusion. C'est un cercle vicieux." } },
+  { nom: "Diversion", aka: "hareng rouge",
+    def: "On détourne la discussion vers un autre sujet pour éviter de répondre à la question posée.",
+    repere: "Ma question a-t-elle reçu une réponse ? Si l'on parle d'autre chose, on t'a fait changer de sujet.",
+    ex: "— « Pourquoi le chantier a-t-il six mois de retard ? » — « Savez-vous combien d'emplois ce chantier a créés ? »",
+    exa: "Les emplois créés n'expliquent pas le retard : la réponse change de sujet.",
+    exo: { t: "— « Pourquoi la facture n'a-t-elle pas été payée ? » — « Notre entreprise soutient l'économie locale depuis trente ans, et cela compte pour beaucoup. »",
+           e: "Rien n'est dit sur la facture : on déplace la discussion vers un sujet flatteur." },
+    qz: { t: "— « Pouvez-vous expliquer les 800 000 euros manquants ? » — « Cette association a pourtant accompagné plus de mille familles cette année. »",
+          e: "Le nombre de familles aidées ne répond pas à la question sur l'argent manquant : on déplace la discussion. C'est une diversion." } },
+  { nom: "Et toi alors ?", aka: "tu quoque",
+    def: "À une critique, on répond en rappelant que l'autre a fait pareil, ou pire, au lieu de répondre sur le fond.",
+    repere: "La réponse commence-t-elle par « et toi ? » ou « tu l'as bien fait aussi » ? Ce que l'autre a fait ne change pas ce qui est reproché.",
+    ex: "« Tu me reproches d'être en retard ? Toi aussi tu l'étais lundi. »",
+    exa: "Le retard de l'autre ne justifie pas le tien : la critique reste sans réponse.",
+    exo: { t: "« Vous me dites que mon dossier est incomplet, mais le vôtre l'était aussi l'an dernier. »",
+           e: "On ne répond pas au reproche : on rappelle une faute de l'autre. Cela ne rend pas le dossier complet." },
+    qz: { t: "« Je reconnais que ce rapport est en retard. Mais le vôtre, l'an dernier, l'était bien plus. »",
+          e: "On admet le reproche du bout des lèvres, puis on le renvoie à l'autre : le « et toi ? » ne répond pas à la critique." } }
+];
+
+// ===== DÉCODEUR : apprendre à repérer un discours manipulateur =====
+// Parcours : 3 techniques (fiches avec exemples) -> bilan -> 3 techniques suivantes -> ... -> quiz final
+var decoCur = null;
+var DECO_PASS = 4;
+// Phrases supplémentaires pour les bilans (une par technique) : la technique est cachée dans la phrase
+var DECO_BL = [
+  { t: "« Ne l'écoutez pas : il a été licencié il y a deux ans, il n'a rien à nous apprendre sur la gestion d'une équipe. »", e: "Son licenciement ne dit rien sur la valeur de ce qu'il propose : on attaque la personne, pas l'idée." },
+  { t: "— « Je pense qu'on devrait tester un jour de télétravail par semaine. » — « Donc tu veux fermer les bureaux et que plus personne ne se voie ! »", e: "Tester un jour de télétravail n'est pas fermer les bureaux : la position de l'autre a été déformée pour être attaquée plus facilement." },
+  { t: "« Si on laisse les élèves choisir leur place en classe, bientôt ils feront la loi et plus aucun cours ne sera possible. »", e: "On passe d'un choix de place à la fin des cours sans prouver aucune étape : c'est une pente glissante." },
+  { t: "« Il faut choisir : ou bien on augmente les prix, ou bien on met la clé sous la porte. »", e: "On peut aussi réduire les coûts, trouver de nouveaux clients ou étaler l'effort : seules deux options sont présentées." },
+  { t: "« Je suis convaincu que ce vaccin est inutile : un célèbre footballeur l'a dit hier à la télévision. »", e: "Un footballeur n'a aucune compétence en médecine : on s'appuie sur la notoriété de quelqu'un hors de son domaine." },
+  { t: "« Pourquoi douter de cette rumeur ? Elle circule dans tout le quartier, tout le monde en parle. »", e: "Qu'une rumeur circule beaucoup ne prouve pas qu'elle soit vraie : c'est un appel à la popularité." },
+  { t: "« Si vous refusez ce contrat d'assurance, ne venez pas pleurer le jour où tout brûlera. »", e: "Aucun argument sur le contrat : on joue sur la peur d'un sinistre pour forcer la signature." },
+  { t: "« Mes deux derniers stagiaires étaient en retard dès la première semaine : les jeunes d'aujourd'hui n'ont aucun sens des responsabilités. »", e: "Deux cas ne permettent pas de juger toute une génération : c'est une généralisation hâtive." },
+  { t: "« Le taux de réussite a bondi le mois où le nouveau logiciel est arrivé : voilà l'effet du logiciel. »", e: "Deux événements simultanés ne prouvent pas un lien de cause : d'autres changements ont pu jouer. C'est une fausse cause." },
+  { t: "« Ce candidat est le plus compétent, puisqu'il possède les meilleures compétences. »", e: "« Les meilleures compétences » revient à dire « le plus compétent » : la raison répète la conclusion." },
+  { t: "— « Pourquoi n'avez-vous pas rendu le rapport ? » — « L'équipe a pourtant fait un travail remarquable sur le terrain cette année. »", e: "Rien n'est dit sur le rapport : on déplace la discussion vers un sujet plus flatteur. C'est une diversion." },
+  { t: "— « Vous avez dépassé votre budget. » — « Et le vôtre, le trimestre dernier, qui l'avait dépassé de moitié ? »", e: "On ne répond pas au reproche : on rappelle une faute de l'autre. C'est un « et toi alors ? »." }
+];
+
+var DECO_ORDER = [2, 0, 1, 5, 3, 4, 8, 6, 7, 11, 9, 10];
+var DECO_LV = ['Niveau 1 · Les bases', 'Niveau 2 · Les pièges courants', 'Niveau 3 · Les plus sournois', 'Niveau 4 · Les plus subtils'];
+
+function decoTier(i) { return Math.floor(i / 3); }
+function decoQzOffs(i) { var t = decoTier(i); return [2, 5, 9, 7, 3].slice(0, 2 + t); }
+
+function decoState() {
+  if (!me.deco) me.deco = { s: {}, g: {}, q: 0 };
+  if (!me.deco.s) me.deco.s = {};
+  if (!me.deco.g) me.deco.g = {};
+  return me.deco;
+}
+function decoSave() {
+  saveSession();
+  if (window.db && me.email) { try { window.db.ref('users/' + myUid + '/deco').set(me.deco); } catch(e) {} }
+}
+function decoSeenCount() {
+  var s = decoState().s, n = 0, i;
+  for (i = 0; i < DECO.length; i++) { if (s[i]) n++; }
+  return n;
+}
+function decoGroupSeen(g) {
+  var s = decoState().s, k;
+  for (k = g * 3; k < g * 3 + 3; k++) { if (!s[k]) return false; }
+  return true;
+}
+function decoGroupDone(g) { return (decoState().g[g] || 0) >= DECO_PASS; }
+function decoGroupOpen(g) { return g === 0 || decoGroupDone(g - 1); }
+function decoBilansDone() {
+  var n = 0, g;
+  for (g = 0; g < 4; g++) { if (decoGroupDone(g)) n++; }
+  return n;
+}
+function decoName(x) { return x < 0 ? "Aucune : l'argument est valable" : DECO[x].nom; }
+
+// options d'une question "quelle technique ?" : uniquement des techniques déjà apprises
+function decoOpts(ti, upto, n, p) {
+  var pool = [], k, arr;
+  for (k = 0; k < upto; k++) { if (k !== ti) pool.push(k); }
+  pool.sort(function(x, y) { return ((x * 7 + ti * 3) % 13) - ((y * 7 + ti * 3) % 13); });
+  arr = pool.slice(0, n - 1);
+  if (arr.length + 1 < 3) arr.push(-1);
+  arr.splice(p % (arr.length + 1), 0, ti);
+  return arr;
+}
+function decoOptHtml(opts, fn) {
+  var h = '', k;
+  for (k = 0; k < opts.length; k++) {
+    h += '<div class="gcard" id="dp-o' + k + '" style="align-items:center;" onclick="' + fn + '(' + k + ')"><div class="gnum">' + String.fromCharCode(65 + k) + '</div><div class="gtx">' + vdEsc(decoName(opts[k])) + '</div></div>';
+  }
+  return h;
+}
+
+// ---------- page d'accueil du Décodeur ----------
+function buildDeco() {
+  var body = document.getElementById('deco-body');
+  if (!body) return;
+  var st = decoState(), n = decoSeenCount(), tot = DECO.length, bd = decoBilansDone(), g, i, h = '';
+  h += '<div style="font-size:28px;font-weight:900;color:#14141F;line-height:1.1;margin-bottom:6px;">Décodeur</div>';
+  h += '<div style="font-size:15px;font-weight:600;color:#3A3A4A;line-height:1.4;margin-bottom:16px;">Repère les ficelles d\'un discours manipulateur.</div>';
+  h += '<div style="background:#EADFFD;border:2px solid #14141F;border-radius:18px;box-shadow:0 4px 0 #14141F;padding:14px 16px;margin-bottom:6px;">';
+  h += '<div style="display:flex;justify-content:space-between;font-weight:900;font-size:15px;color:#14141F;"><span>Bilans réussis</span><span>' + bd + ' / 4</span></div>';
+  h += '<div style="height:12px;border-radius:99px;background:#FFFFFF;border:2px solid #14141F;overflow:hidden;margin-top:8px;"><i style="display:block;height:100%;width:' + Math.round(bd / 4 * 100) + '%;background:#15803D;"></i></div>';
+  h += '</div>';
+  for (g = 0; g < 4; g++) {
+    var open = decoGroupOpen(g);
+    h += '<div style="font-size:13px;font-weight:900;color:#6D28D9;letter-spacing:.04em;text-transform:uppercase;margin:20px 0 10px;">' + DECO_LV[g] + '</div>';
+    for (i = g * 3; i < g * 3 + 3; i++) {
+      var d = DECO[i], seen = !!st.s[i];
+      h += '<div class="gcard" style="align-items:center;' + (seen ? 'background:#E8F7EE;' : (open ? '' : 'opacity:.6;')) + '"' + (open ? ' onclick="decoOpen(' + i + ')"' : '') + '>';
+      h += '<div class="gnum" style="' + (seen ? 'background:#15803D;color:#FFFFFF;' : '') + '">' + (seen ? '&#10003;' : (i + 1)) + '</div>';
+      h += '<div class="gtx"><div style="font-weight:900;">' + vdEsc(d.nom) + '</div><div style="font-size:12.5px;font-weight:700;color:#4A4A5A;">' + vdEsc(d.aka) + '</div></div>';
+      h += '<div style="font-size:20px;font-weight:900;color:#14141F;">' + (open ? '&#8250;' : '&#128274;') + '</div></div>';
+    }
+    var seenAll = decoGroupSeen(g), sc = st.g[g] || 0, done = decoGroupDone(g);
+    if (open && seenAll) {
+      h += '<button class="gbtn or" onclick="decoBilanStart(' + g + ')">' + (done ? 'Bilan réussi · ' + sc + '/6 · Refaire' : (sc ? 'Bilan · ' + sc + '/6 · Réessayer' : 'Faire le bilan')) + '</button>';
+    } else {
+      h += '<div class="gbtn off" style="cursor:default;text-align:center;padding:0 12px;">Bilan · ' + (open ? 'lis les 3 techniques d\'abord' : 'réussis le bilan précédent') + '</div>';
+    }
+  }
+  h += '<div style="margin-top:26px;">';
+  if (bd >= 4) {
+    h += '<button class="gbtn or" onclick="decoQuizStart()">Quiz final' + (st.q ? ' · meilleur score ' + st.q + '/' + tot : '') + '</button>';
+  } else {
+    h += '<div class="gbtn off" style="cursor:default;text-align:center;padding:0 12px;">Quiz final · réussis les 4 bilans</div>';
+  }
+  h += '</div>';
+  body.innerHTML = h;
+}
+
+function decoOpen(i) {
+  if (!decoGroupOpen(Math.floor(i / 3))) return;
+  decoCur = { mode: 'fiche', i: i };
+  go('deco-play');
+  decoPaint();
+}
+function decoBack() {
+  decoCur = null;
+  switchTab('deco');
+}
+
+function decoTop(label, pct) {
+  var t = document.getElementById('dp-lvl'); if (t) t.textContent = label;
+  var x = document.getElementById('dp-xp'); if (x) x.style.width = pct + '%';
+}
+function decoBtn(label, fn, cls) {
+  var b = document.getElementById('dp-go');
+  if (!b) return;
+  b.textContent = label;
+  b.className = 'gbtn ' + (cls || 'or');
+  b.onclick = fn;
+  b.style.display = 'flex';
+}
+function decoHideBtn() { var b = document.getElementById('dp-go'); if (b) b.style.display = 'none'; }
+function decoScrollEnd() {
+  var sc = document.getElementById('dp-scroll');
+  if (sc) { setTimeout(function() { sc.scrollTop = sc.scrollHeight; }, 60); }
+}
+function decoQCard(label, text, ctx) {
+  return '<div style="background:#FFFFFF;border:2px solid #14141F;box-shadow:0 4px 0 #14141F;border-radius:16px;padding:14px;margin-bottom:16px;"><div style="font-size:12.5px;font-weight:900;color:#6D28D9;margin-bottom:6px;">' + label + '</div>' + (ctx ? '<div style="font-size:13.5px;line-height:1.4;font-weight:600;color:#3A3A4A;margin-bottom:8px;">' + vdEsc(ctx) + '</div>' : '') + '<div style="font-size:16px;line-height:1.5;font-weight:700;color:#14141F;">' + vdEsc(text) + '</div></div>';
+}
+function decoExplBox() {
+  return '<div id="dp-expl" style="display:none;margin-top:8px;font-size:14.5px;line-height:1.45;font-weight:700;color:#14141F;border:2px solid #14141F;box-shadow:0 4px 0 #14141F;border-radius:14px;padding:12px 14px;"></div>';
+}
+
+function decoPaint() {
+  var c = decoCur, body = document.getElementById('dp-body'), sc = document.getElementById('dp-scroll');
+  if (!c || !body) return;
+  if (sc) sc.scrollTop = 0;
+  var tot = DECO.length, h = '', d, g;
+  if (c.mode === 'fiche') {
+    d = DECO[c.i]; g = Math.floor(c.i / 3);
+    var st = decoState();
+    if (!st.s[c.i]) { st.s[c.i] = 1; decoSave(); }
+    decoTop('Technique ' + (c.i + 1) + ' sur ' + tot + ' · ' + DECO_LV[g].split(' · ')[0], Math.round((c.i + 1) / tot * 100));
+    h += '<div style="display:inline-block;background:#EADFFD;border:2px solid #14141F;border-radius:99px;padding:3px 12px;font-size:12.5px;font-weight:900;color:#14141F;margin-bottom:10px;">' + vdEsc(d.aka) + '</div>';
+    h += '<div style="font-size:26px;font-weight:900;color:#14141F;line-height:1.12;margin-bottom:10px;">' + vdEsc(d.nom) + '</div>';
+    h += '<div style="font-size:16px;line-height:1.5;font-weight:600;color:#14141F;margin-bottom:16px;">' + vdEsc(d.def) + '</div>';
+    h += '<div style="background:#FFF1E6;border:2px solid #14141F;box-shadow:0 4px 0 #14141F;border-radius:16px;padding:12px 14px;margin-bottom:18px;"><div style="font-size:12.5px;font-weight:900;color:#C2410C;margin-bottom:4px;">COMMENT LA REPÉRER</div><div style="font-size:15px;line-height:1.45;font-weight:600;color:#14141F;">' + vdEsc(d.repere) + '</div></div>';
+    h += '<div style="background:#FFFFFF;border:2px solid #14141F;box-shadow:0 4px 0 #14141F;border-radius:16px;padding:12px 14px;margin-bottom:14px;"><div style="font-size:12.5px;font-weight:900;color:#6D28D9;margin-bottom:4px;">EXEMPLE 1</div><div style="font-size:15.5px;line-height:1.45;font-weight:700;color:#14141F;">' + vdEsc(d.ex) + '</div><div style="font-size:14px;line-height:1.45;font-weight:600;color:#3A3A4A;margin-top:8px;">' + vdEsc(d.exa) + '</div></div>';
+    h += '<div style="background:#FFFFFF;border:2px solid #14141F;box-shadow:0 4px 0 #14141F;border-radius:16px;padding:12px 14px;margin-bottom:12px;"><div style="font-size:12.5px;font-weight:900;color:#6D28D9;margin-bottom:4px;">EXEMPLE 2</div><div style="font-size:15.5px;line-height:1.45;font-weight:700;color:#14141F;">' + vdEsc(d.exo.t) + '</div><div style="font-size:14px;line-height:1.45;font-weight:600;color:#3A3A4A;margin-top:8px;">' + vdEsc(d.exo.e) + '</div></div>';
+    body.innerHTML = h;
+    if (c.i % 3 < 2) { decoBtn('Technique suivante', function() { decoOpen(c.i + 1); }, 'or'); }
+    else { decoBtn('Faire le bilan', function() { decoBilanStart(g); }, 'or'); }
+  } else if (c.mode === 'bil' || c.mode === 'quiz') {
+    var it = c.items[c.qi], total = c.items.length, ti = it.t;
+    c.answered = false;
+    if (c.mode === 'bil') {
+      decoTop('Bilan ' + (c.g + 1) + ' · Question ' + (c.qi + 1) + ' sur ' + total, Math.round((c.qi + 1) / total * 100));
+      c.opts = decoOpts(ti, (c.g + 1) * 3, 3, ti * 5 + 1 + c.qi);
+    } else {
+      decoTop('Niveau ' + (decoTier(ti) + 1) + ' · Question ' + (c.qi + 1) + ' sur ' + total, Math.round((c.qi + 1) / total * 100));
+      c.opts = decoOpts(ti, DECO.length, 2 + decoTier(ti) + 1, ti * 5 + 1);
+    }
+    c.cur = ti; c.curE = it.e;
+    h += decoQCard(c.mode === 'bil' ? 'BILAN' : 'QUIZ FINAL', it.text, it.ctx);
+    h += '<div style="font-size:14px;font-weight:900;color:#C2410C;margin-bottom:12px;">Quelle technique est utilisée ?</div>';
+    h += '<div id="dp-opts">' + decoOptHtml(c.opts, 'decoQPick') + '</div>';
+    h += decoExplBox();
+    body.innerHTML = h;
+    decoHideBtn();
+  }
+}
+
+function decoAnswered(ok, html) {
+  var c = decoCur, ex = document.getElementById('dp-expl');
+  if (ok) c.score++;
+  if (ex) {
+    ex.style.display = 'block';
+    ex.style.background = ok ? '#E8F7EE' : '#FFF1E6';
+    ex.innerHTML = '<span style="color:' + (ok ? '#15803D' : '#C2410C') + ';font-weight:900;">' + (ok ? 'Bien vu ! ' : 'Pas tout à fait. ') + '</span>' + html;
+  }
+  var lastQ = c.qi >= c.items.length - 1;
+  decoBtn(lastQ ? (c.mode === 'bil' ? 'Voir mon résultat' : 'Voir mon score') : 'Question suivante', function() {
+    if (lastQ) { if (c.mode === 'bil') decoBilanEnd(); else decoQuizEnd(); }
+    else { decoCur.qi++; decoPaint(); }
+  }, 'or');
+  decoScrollEnd();
+}
+
+// réponse à une question "quelle technique ?" (bilan ou quiz final)
+function decoQPick(k) {
+  var c = decoCur;
+  if (!c || c.answered) return;
+  c.answered = true;
+  var ok = c.opts[k] === c.cur, kk, o;
+  for (kk = 0; kk < c.opts.length; kk++) {
+    o = document.getElementById('dp-o' + kk);
+    if (!o) continue;
+    o.onclick = null;
+    if (c.opts[kk] === c.cur) o.style.background = '#BFEBCF';
+    else if (kk === k) o.style.background = '#FDE2E4';
+    else o.style.opacity = '.55';
+  }
+  decoAnswered(ok, (ok ? '' : 'C\'était : ' + vdEsc(DECO[c.cur].nom) + '. ') + vdEsc(c.curE));
+}
+// ---------- bilan d'un groupe de 3 techniques ----------
+function decoBilanStart(g) {
+  if (!decoGroupOpen(g) || !decoGroupSeen(g)) return;
+  var items = [], t, pid, P, i, j, tmp;
+  for (t = g * 3; t < g * 3 + 3; t++) {
+    pid = decoPlaidFor(t); P = PLAID[pid];
+    if (P) { items.push({ t: t, text: P.s[P.f], ctx: P.ctx, e: P.e }); }
+    items.push({ t: t, text: DECO_BL[t].t, e: DECO_BL[t].e });
+  }
+  for (i = items.length - 1; i > 0; i--) { j = Math.floor(Math.random() * (i + 1)); tmp = items[i]; items[i] = items[j]; items[j] = tmp; }
+  decoCur = { mode: 'bil', g: g, items: items, qi: 0, score: 0 };
+  go('deco-play');
+  decoPaint();
+}
+function decoBilanEnd() {
+  var c = decoCur, g = c.g, sc = c.score, tot = c.items.length, st = decoState();
+  var ok = sc >= DECO_PASS, first = !decoGroupDone(g);
+  if (sc > (st.g[g] || 0)) { st.g[g] = sc; decoSave(); }
+  decoTop('Résultat du bilan', 100);
+  var h = '<div style="text-align:center;padding:24px 8px;">';
+  h += '<div style="font-size:54px;font-weight:900;color:#14141F;line-height:1;">' + sc + ' / ' + tot + '</div>';
+  h += '<div style="font-size:22px;font-weight:900;color:' + (ok ? '#15803D' : '#C2410C') + ';margin-top:10px;">' + (ok ? 'Bilan réussi' : 'Pas encore') + '</div>';
+  h += '<div style="font-size:15px;line-height:1.45;font-weight:600;color:#3A3A4A;margin-top:8px;">' + (ok ? (g < 3 ? 'Tu peux passer aux trois techniques suivantes.' : 'Le quiz final est débloqué !') : 'Il faut ' + DECO_PASS + ' bonnes réponses sur ' + tot + '. Relis les fiches, puis réessaie.') + '</div></div>';
+  document.getElementById('dp-body').innerHTML = h;
+  if (ok) { try { confetti(first ? (g === 3 ? 140 : 80) : 40); } catch(e) {} }
+  if (ok) { decoBtn(g < 3 ? 'Techniques suivantes' : 'Retour au Décodeur', function() { if (g < 3) decoOpen((g + 1) * 3); else decoBack(); }, 'or'); }
+  else { decoBtn('Réessayer le bilan', function() { decoBilanStart(g); }, 'or'); }
+}
+
+// ---------- quiz final (12 questions, tous les niveaux) ----------
+function decoQuizStart() {
+  if (decoBilansDone() < 4) return;
+  var items = [], k;
+  for (k = 0; k < DECO.length; k++) items.push({ t: DECO_ORDER[k], text: DECO[DECO_ORDER[k]].qz.t, e: DECO[DECO_ORDER[k]].qz.e });
+  decoCur = { mode: 'quiz', items: items, qi: 0, score: 0 };
+  go('deco-play');
+  decoPaint();
+}
+function decoQuizEnd() {
+  var c = decoCur, tot = c.items.length, sc = c.score, st = decoState();
+  if (sc > (st.q || 0)) { st.q = sc; decoSave(); }
+  var lab = sc >= 11 ? 'Décodeur d\'élite' : (sc >= 9 ? 'Décodeur certifié' : (sc >= 6 ? 'Bon début' : 'À retravailler'));
+  var sub = sc >= 9 ? 'Tu repères les ficelles d\'un discours manipulateur.' : 'Relis les fiches, puis retente le quiz.';
+  decoTop('Résultat', 100);
+  var h = '<div style="text-align:center;padding:24px 8px;">';
+  h += '<div style="font-size:54px;font-weight:900;color:#14141F;line-height:1;">' + sc + ' / ' + tot + '</div>';
+  h += '<div style="font-size:22px;font-weight:900;color:' + (sc >= 9 ? '#15803D' : '#C2410C') + ';margin-top:10px;">' + lab + '</div>';
+  h += '<div style="font-size:15px;line-height:1.45;font-weight:600;color:#3A3A4A;margin-top:8px;">' + sub + '</div></div>';
+  document.getElementById('dp-body').innerHTML = h;
+  if (sc >= 9) { try { confetti(sc >= 11 ? 140 : 80); } catch(e) {} }
+  decoBtn('Retour au Décodeur', decoBack, 'or');
+}
+
+// ===== PLAIDOIRIES : trouver la phrase où le raisonnement ne tient pas (une technique par client) =====
+var PLAID = {
+  ghost: { t: 0, f: 1, ctx: "Un procureur répond à l'argument de la défense : le registre n'aurait pas été signé le 14.",
+    s: ["« La défense affirme que le registre n'a pas été signé ce jour-là. »", "« Or son avocat a déjà été sanctionné par le barreau : on ne peut donc pas le croire. »", "« Le registre porte pourtant bien la date du 14. »", "« Je demande à la cour de rejeter cet argument. »"],
+    e: "Une sanction passée de l'avocat ne dit rien sur la signature du registre : on attaque la personne, pas l'argument." },
+  assane: { t: 1, f: 2, ctx: "La défense demande seulement qu'on vérifie l'heure du dernier appel téléphonique.",
+    s: ["« La défense réclame une vérification. »", "« Nous avons entendu trois témoins, cela suffit. »", "« Elle voudrait donc qu'on ne croie plus aucun témoin dans cette affaire ! »", "« Ce n'est pas sérieux. »"],
+    e: "La défense a demandé de vérifier un appel, pas d'écarter tous les témoins : sa position a été déformée pour être attaquée plus facilement." },
+  annalise: { t: 2, f: 3, ctx: "Un client a oublié de déclarer un virement de 200 euros.",
+    s: ["« Le virement est de 200 euros. »", "« Il a été fait par erreur, le 3 mars. »", "« Je demande une sanction exemplaire. »", "« Si on le laisse faire, demain toutes les entreprises cacheront leurs comptes et l'économie s'effondrera. »"],
+    e: "On passe d'un oubli de 200 euros à l'effondrement de l'économie, sans prouver aucune étape intermédiaire : c'est une pente glissante." },
+  sully: { t: 3, f: 0, ctx: "Un officier a quitté son poste à 22 h. On cherche à comprendre pourquoi.",
+    s: ["« Soit il a abandonné ses hommes, soit il a trahi la mission : il n'y a pas d'autre explication. »", "« Le registre confirme son absence. »", "« Dans les deux cas, il est responsable. »", "« Je laisse la cour en juger. »"],
+    e: "Il existe d'autres explications possibles (un ordre, un malaise, une urgence) : on ne présente que deux options pour forcer la conclusion." },
+  tommy: { t: 4, f: 1, ctx: "Un contrat a été signé le 3 mars. On discute de sa validité.",
+    s: ["« Le contrat a été signé le 3 mars, la banque l'atteste. »", "« Le professeur Lemoine, chirurgien réputé, estime qu'il est nul : je le suivrai. »", "« Le notaire n'a relevé aucune irrégularité de forme. »", "« Je demande donc son annulation. »"],
+    e: "Un chirurgien n'est pas juriste : on s'appuie sur la réputation de quelqu'un hors de son domaine, alors que le notaire, lui, ne voit aucune irrégularité." },
+  walter: { t: 5, f: 2, ctx: "Un produit est accusé d'être défectueux.",
+    s: ["« Mon client est accusé d'avoir vendu un produit défectueux. »", "« L'expertise, datée du 5 juin, évoque un défaut sur un lot. »", "« Pourtant il s'est vendu à plus de 200 000 exemplaires en deux ans : les consommateurs ont tranché. »", "« Je demande l'acquittement. »"],
+    e: "Le nombre de ventes ne prouve pas l'absence de défaut sur un lot : on s'appuie sur la popularité au lieu de répondre à l'expertise." },
+  apash: { t: 6, f: 3, ctx: "Deux pièces décrivent l'état d'un bâtiment. On discute de leur recevabilité.",
+    s: ["« Deux pièces décrivent l'état du bâtiment. »", "« Elles datent du mois dernier. »", "« L'expert confirme la fissure d'un mur porteur. »", "« Je ne dis pas qu'un drame est certain, mais voulez-vous être celui qui l'aura laissé arriver ? »"],
+    e: "La fissure est un fait, mais la dernière phrase n'argumente pas : elle joue sur la culpabilité et la peur. C'est un appel à la peur." },
+  sakho: { t: 7, f: 0, ctx: "Un témoin affirme avoir vu l'accusé à 19 h. On discute de sa fiabilité.",
+    s: ["« Trois personnes de ce quartier m'ont déjà menti : on ne peut décidément pas se fier à ses habitants. »", "« Ce témoin dit avoir vu l'accusé à 19 h. »", "« Il habite pourtant ce quartier depuis dix ans. »", "« Je laisse la cour juger. »"],
+    e: "Trois cas ne permettent pas de juger tous les habitants d'un quartier : c'est une généralisation hâtive." },
+  wilson: { t: 8, f: 1, ctx: "Une fuite d'eau a été découverte jeudi dans un immeuble.",
+    s: ["« La fuite a été découverte jeudi. »", "« Elle est apparue juste après le passage du plombier : c'est lui le responsable. »", "« Le rapport mentionne aussi un tuyau très rouillé. »", "« Il faut malgré tout l'entendre. »"],
+    e: "Que la fuite apparaisse après le passage du plombier ne prouve pas qu'il en soit la cause : le rapport donne d'ailleurs une autre explication. C'est une fausse cause." },
+  ebony: { t: 9, f: 2, ctx: "On discute de la fiabilité d'un registre officiel.",
+    s: ["« Le registre porte le tampon du greffe. »", "« Il est mis à jour chaque semaine. »", "« On peut s'y fier, car ce qui est écrit dans un registre fiable est forcément exact. »", "« Je n'ai pas d'autre pièce à présenter. »"],
+    e: "« Fiable » et « exact » disent la même chose : la raison répète la conclusion. Le tampon et la mise à jour, eux, étaient de vrais arguments." },
+  franklin: { t: 10, f: 3, ctx: "La défense demande pourquoi la porte était restée ouverte à minuit.",
+    s: ["« La défense demande pourquoi la porte était ouverte. »", "« Le gardien reconnaît un oubli. »", "« Le rapport de police date du 2 mars. »", "« Songez surtout à tout ce que mon client a fait pour cette entreprise. »"],
+    e: "La question de la porte n'a pas reçu de réponse : on déplace la discussion vers les mérites du client. C'est une diversion." },
+  nahwajin: { t: 11, f: 1, ctx: "On reproche à l'avocat d'avoir omis une pièce de son dossier.",
+    s: ["« Vous me reprochez l'absence d'une pièce. »", "« Certes, mais votre propre dossier en omettait déjà trois l'an dernier. »", "« Je maintiens donc mon dossier tel quel. »", "« J'en ai terminé. »"],
+    e: "On ne répond pas au reproche : on rappelle une faute de l'autre. Le « et toi ? » n'efface pas l'omission." }
+};
+function decoPlaidFor(t) {
+  var k;
+  for (k in PLAID) { if (PLAID.hasOwnProperty(k) && PLAID[k].t === t) return k; }
+  return '';
+}
+// ===== MANIPULE-MOI : phrases toutes faites (t = index dans DECO, -1 = aucune technique)
+var MM = [
+  // ---- niveau 1
+  { id: 'm1', lv: 1, p: "Si tu m'aimais, tu viendrais.", t: 3, e: "La phrase ne laisse que deux possibilités : venir, donc aimer, ou ne pas venir, donc ne pas aimer. Entre les deux, il y a tout le reste : un empêchement, de la fatigue, un autre engagement.", b: "On prouve son amour en faisant ce qu'on nous demande." },
+  { id: 'm2', lv: 1, p: "Les hommes sont tous pareils.", t: 7, e: "« Tous » est vite dit : on tire une règle pour des millions de personnes à partir de quelques mauvaises expériences. Chaque personne reste un cas à part.", b: "Quelques expériences suffisent à juger tout un sexe." },
+  { id: 'm3', lv: 1, p: "Si tu n'as rien à cacher, tu n'as rien à craindre.", t: 3, e: "La phrase ne laisse que deux cas : on est coupable, ou on accepte d'être surveillé. On peut tenir à sa vie privée sans rien se reprocher : un secret médical, un projet, une simple envie d'être tranquille.", b: "Seuls les coupables tiennent à leur vie privée." },
+  { id: 'm4', lv: 1, p: "Si vous ne votez pas pour nous, ce sera le chaos.", t: 6, e: "Aucun programme, aucun bilan : seulement la peur d'un désastre. Une promesse honnête explique ce qu'elle fera, elle ne se contente pas de faire peur.", b: "Un candidat qui annonce le chaos dit forcément vrai." },
+  { id: 'm5', lv: 1, p: "Tout le monde achète cette crypto, donc c'est un bon investissement.", t: 5, e: "Que beaucoup de gens achètent ne prouve pas que ça rapporte : un prix peut grimper simplement parce que tout le monde achète, puis s'effondrer. La foule n'est pas une preuve de valeur.", b: "Ce que tout le monde fait est forcément malin." },
+  { id: 'm6', lv: 1, p: "Ne l'écoute pas sur le budget : regarde comme il s'habille, on dirait un clown.", t: 0, e: "On ne répond pas à ce qu'il dit : on s'en prend à lui. Son allure ne dit rien de la valeur de son argument sur le budget.", b: "Pour juger un avis, il suffit de juger la personne." },
+  { id: 'm7', lv: 1, p: "Je ne viendrai pas ce soir : je suis épuisé et j'ai une réunion à 8 h demain.", t: -1, e: "C'est un refus avec ses raisons. Les faits sont vérifiables, il n'y a ni pression ni chantage. Dire non en expliquant pourquoi n'est pas manipuler.", b: "Refuser, c'est forcément mal aimer." },
+  // ---- niveau 2
+  { id: 'm8', lv: 2, p: "Si on accepte le télétravail un jour par semaine, bientôt plus personne ne viendra au bureau.", t: 2, e: "On passe d'une mesure modeste à un résultat extrême sans montrer pourquoi chaque étape suivrait la précédente. Un jour de télétravail peut très bien rester un jour de télétravail.", b: "Une petite concession mène forcément à la pire." },
+  { id: 'm9', lv: 2, p: "Tu ne peux pas comprendre, tu n'as pas d'enfants.", t: 0, e: "On ne répond pas à l'argument : on dit que la personne n'a pas le droit d'en parler. Avoir ou non des enfants ne rend un argument ni vrai ni faux.", b: "Il faut avoir vécu une chose pour avoir un avis valable." },
+  { id: 'm10', lv: 2, p: "Un influenceur qui montre sa Lamborghini l'a dit : ce placement ne peut pas perdre.", t: 4, e: "Une voiture de luxe prouve peut-être des revenus, pas la valeur d'un conseil. On s'incline devant une image de réussite au lieu d'examiner l'argument, et « ne peut pas perdre » ne se dit d'aucun placement sérieux.", b: "Quelqu'un qui a réussi sait forcément ce qu'il dit." },
+  { id: 'm11', lv: 2, p: "Si tu veux sauver la planète, commence par arrêter de prendre l'avion !", t: 11, e: "L'argument sur le climat reste vrai ou faux, que la personne prenne l'avion ou non. On renvoie sa conduite au lieu de répondre. Son incohérence éventuelle ne réfute rien.", b: "Pour être crédible, il faut être irréprochable." },
+  { id: 'm12', lv: 2, p: "Les jeunes d'aujourd'hui ne veulent plus travailler.", t: 7, e: "On juge une génération entière à partir de quelques exemples. Des millions de jeunes travaillent, et chaque génération a entendu la même phrase sur la suivante.", b: "Une génération entière a le même défaut." },
+  { id: 'm13', lv: 2, p: "— Je voudrais qu'on passe un soir par semaine rien que tous les deux. — Ah, donc tu veux m'interdire de voir mes amis !", t: 1, e: "La demande était un soir par semaine. On la transforme en « interdire de voir ses amis », bien plus facile à rejeter. On combat une version déformée, pas ce qui a été dit.", b: "Une demande se juge sur ce qu'on imagine derrière." },
+  { id: 'm14', lv: 2, p: "Je refuse cette mission : elle dépasse mon contrat et je ne suis pas formé pour ça.", t: -1, e: "C'est un refus appuyé sur deux faits précis et vérifiables : le contrat et la formation. Il n'y a ni attaque, ni peur brandie, ni généralisation. Refuser avec ses raisons n'est pas manipuler.", b: "Refuser une tâche, c'est être de mauvaise foi." },
+  // ---- niveau 3
+  { id: 'm15', lv: 3, p: "Depuis que les ados ont des smartphones, il y a plus de dépressions : les écrans rendent dépressifs.", t: 8, e: "Deux courbes montent en même temps et on décide que l'une cause l'autre. D'autres facteurs ont changé aussi, comme la pression scolaire ou un meilleur repérage des troubles. Cela ne veut pas dire que les écrans n'ont aucun effet : la phrase affirme simplement une cause sans la montrer.", b: "Si deux courbes montent ensemble, l'une cause l'autre." },
+  { id: 'm16', lv: 3, p: "Ce média dit toujours vrai parce que ses journalistes sont honnêtes, et on sait qu'ils sont honnêtes puisque ce média dit toujours vrai.", t: 9, e: "L'honnêteté prouve la vérité, et la vérité prouve l'honnêteté : le raisonnement tourne en rond. Pour juger un média, il faut des preuves extérieures : des faits vérifiés, des erreurs corrigées.", b: "Un média est fiable parce qu'il se dit fiable." },
+  { id: 'm17', lv: 3, p: "Si tu demandes une augmentation, ils vont se demander s'ils ont encore besoin de toi.", t: 6, e: "Le conseil a l'air prudent, mais il fait peur plutôt que d'aider à décider : on parle de ce que tu pourrais perdre, jamais de ce que tu apportes ni de ce que tu peux obtenir.", b: "Un conseil prudent est forcément bienveillant." },
+  { id: 'm18', lv: 3, p: "Des études ont prouvé que les jeunes d'aujourd'hui sont moins concentrés.", t: 4, e: "Quelles études ? Menées par qui, sur qui, comment ? « Des études » sans nom ni source donne l'air d'une preuve sans en être une. Une étude précise et vérifiable peut être solide, mais le flou ne l'est pas.", b: "« Des études montrent » suffit à rendre une phrase vraie." },
+  { id: 'm19', lv: 3, p: "Oui, j'ai oublié de t'appeler, mais est-ce que tu te rends compte de la semaine que j'ai passée au travail ?", t: 10, e: "Le reproche portait sur l'oubli de l'appel. On déplace la discussion vers la fatigue du travail. La semaine a pu être dure, mais elle ne répond pas à la question posée.", b: "Parler d'autre chose, c'est répondre." },
+  { id: 'm20', lv: 3, p: "Fumer augmente nettement le risque de cancer du poumon : c'est établi par des décennies de suivi médical.", t: -1, e: "Ce n'est pas un appel à l'autorité abusif. La source est identifiable, elle s'appuie sur des données répétées et vérifiables, et elle n'est pas invoquée pour clore le débat. Citer une preuve solide, ce n'est pas manipuler.", b: "Citer des experts ou des études est toujours un piège." },
+  { id: 'n1', lv: 1, p: "Tous les footballeurs sont des gamins capricieux.", t: 7, e: "« Tous » : parce que certains joueurs font du bruit dans les médias, on juge des milliers de sportifs. Ceux dont on parle sont ceux qu'on remarque, pas la majorité.", b: "Ceux dont on parle représentent tout le monde." },
+  { id: 'n2', lv: 1, p: "Tout le monde sait que le bio, c'est une arnaque.", t: 5, e: "« Tout le monde sait » ne remplace pas une preuve. Que beaucoup de gens le répètent ne dit rien de sa vérité : certains points du bio peuvent se critiquer, d'autres non, et cela se vérifie un point à la fois.", b: "Ce que tout le monde répète est vrai." },
+  { id: 'n3', lv: 1, p: "Si je laisse mon fils jouer cinq minutes de plus, bientôt il ne fera plus que ça.", t: 2, e: "Cinq minutes de plus deviennent, étape après étape, une vie devant l'écran, sans que personne montre pourquoi ça arriverait. Une petite exception peut rester une petite exception.", b: "Une petite exception mène forcément à l'abus." },
+  { id: 'n4', lv: 1, p: "J'ai porté mon maillot porte-bonheur et mon équipe a gagné : c'est grâce au maillot.", t: 8, e: "Deux choses arrivent l'une après l'autre et on décide que la première a causé la seconde. Le résultat d'un match dépend des joueurs, pas d'un maillot.", b: "Si ça arrive après, c'est à cause de ça." },
+  { id: 'n5', lv: 1, p: "Si tu ne partages pas ce message à dix personnes, il t'arrivera un malheur.", t: 6, e: "Aucune preuve, aucun argument : seulement la peur d'un malheur pour te forcer à agir. Un message qui menace pour être diffusé n'a rien de vrai à dire.", b: "Ignorer un message menaçant porte malheur." },
+  { id: 'n6', lv: 1, p: "Je ne prends pas cette voiture : l'assurance coûte 120 euros par mois et le garagiste m'a annoncé 2 000 euros de réparations.", t: -1, e: "C'est un refus appuyé sur des chiffres précis et vérifiables. Il n'y a ni pression, ni peur brandie, ni généralisation. Décider avec ses raisons n'est pas manipuler.", b: "Un refus argumenté cache forcément une manœuvre." },
+  { id: 'n7', lv: 2, p: "— Je pense qu'on devrait manger un peu moins de viande. — Donc tu veux interdire le barbecue et gâcher l'été !", t: 1, e: "La proposition était de manger un peu moins de viande. On la transforme en « interdire le barbecue », beaucoup plus facile à rejeter. On combat une version déformée, pas ce qui a été dit.", b: "Une demande modérée est un interdit déguisé." },
+  { id: 'n8', lv: 2, p: "Soit tu es avec moi, soit tu es contre moi.", t: 3, e: "La phrase supprime toutes les positions intermédiaires : être d'accord sur un point et pas sur un autre, hésiter, ou simplement vouloir comprendre. Entre « pour » et « contre », il y a presque tout le monde.", b: "Ne pas être d'accord sur tout, c'est être contre." },
+  { id: 'n9', lv: 2, p: "— Tu pourrais ranger plus souvent. — Et toi, tu laisses tes chaussettes partout depuis trois ans !", t: 11, e: "Le reproche reste sans réponse : on en renvoie un autre. Les deux torts peuvent exister, mais l'un n'annule pas l'autre.", b: "Si l'autre a aussi des torts, mon reproche tombe." },
+  { id: 'n10', lv: 2, p: "Un champion de boxe l'a dit à la télé : ce médicament ne sert à rien.", t: 4, e: "Un champion de boxe est peut-être un excellent sportif, mais il n'a aucune compétence en médecine. On s'appuie sur la notoriété de quelqu'un hors de son domaine.", b: "Quelqu'un de célèbre a de l'autorité sur tout." },
+  { id: 'n11', lv: 2, p: "— Votre équipe a perdu 5 à 0. — Oui, mais vous avez vu l'ambiance incroyable dans le stade ?", t: 10, e: "La question portait sur le score. On déplace la discussion vers un sujet plus flatteur, l'ambiance. Elle a pu être belle, mais elle ne répond pas au résultat.", b: "Parler d'autre chose, c'est répondre." },
+  { id: 'n13', lv: 2, p: "Ce chef est le meilleur de la ville parce qu'il a les meilleures critiques, et il a les meilleures critiques parce qu'il est le meilleur.", t: 9, e: "La conclusion et la preuve se répètent l'une l'autre : « meilleur » prouve « meilleures critiques » et inversement. Rien d'extérieur ne les confirme : un goût, un prix, une comparaison.", b: "Répéter une affirmation sous un autre angle la prouve." },
+  { id: 'n14', lv: 2, p: "D'après le rapport d'inspection, trois contrôles sur cinq ont relevé des défauts dans ce restaurant : voici le document.", t: -1, e: "C'est une critique appuyée sur un document identifiable et des chiffres précis que chacun peut vérifier. Rapporter des faits sourcés n'est ni attaquer, ni manipuler.", b: "Critiquer un établissement, c'est médire." },
+  { id: 'n15', lv: 3, p: "Depuis qu'on a installé des caméras, il y a plus de vols déclarés : les caméras attirent les voleurs.", t: 8, e: "Avec des caméras, plus de vols sont vus et enregistrés : le chiffre peut monter sans que les vols augmentent. On confond l'arrivée d'une mesure et la cause de la hausse.", b: "Si les chiffres montent après une mesure, la mesure est en cause." },
+  { id: 'n16', lv: 3, p: "Ce n'est pas que je ne te fais pas confiance, mais avec tout ce qui arrive aux gens qui voyagent seuls, je préfère que tu restes ici.", t: 6, e: "Le ton est doux, mais l'argument est une peur : on évoque « tout ce qui arrive » sans chiffres ni cas précis. Un vrai souci de sécurité se discute : où, comment, avec quelles précautions.", b: "S'inquiéter pour quelqu'un donne le droit de lui interdire." },
+  { id: 'n17', lv: 3, p: "Ce restaurant est toujours plein : on peut y aller les yeux fermés.", t: 5, e: "Un restaurant plein montre qu'il attire du monde, pas qu'on y mange bien. Les gens peuvent venir par habitude, par emplacement ou parce que les autres y vont : la foule se suit elle-même.", b: "Là où il y a du monde, c'est forcément bon." },
+  { id: 'n18', lv: 3, p: "— Je ne suis pas sûr que ce film soit si bon. — Ah, donc tu penses que tous ceux qui l'ont aimé sont idiots ?", t: 1, e: "Un doute sur un film devient « tous ceux qui l'ont aimé sont idiots », que personne n'a dit. On répond à une phrase qui n'existe pas.", b: "Ne pas aimer une chose, c'est mépriser ceux qui l'aiment." },
+  { id: 'n19', lv: 3, p: "Si on commence à rembourser ce médicament, bientôt on remboursera tout et la Sécurité sociale fera faillite.", t: 2, e: "On passe d'un remboursement à la faillite de tout un système sans montrer le lien entre les deux. Chaque nouvelle décision se juge sur ses propres coûts et ses propres règles.", b: "Un premier pas mène forcément au pire." },
+  { id: 'n20', lv: 3, p: "Ce régime a été validé par un professeur : il suffit de ne plus manger après 18 h pour perdre 5 kilos en une semaine.", t: 4, e: "Quel professeur ? De quelle discipline ? Sur quelle étude ? Un titre sans nom ni source donne l'air d'une preuve sans en être une, et la promesse de cinq kilos en une semaine mérite d'être vérifiée.", b: "Un titre universitaire rend une promesse crédible." },
+  { id: 'n21', lv: 3, p: "Il m'a promis de me rembourser avant la fin du mois et il ne l'a pas fait deux mois de suite : je ne lui prête plus d'argent.", t: -1, e: "Cela ressemble à une attaque personnelle, mais ce sont deux faits précis et vérifiables, directement liés à la décision de prêter ou non. Tirer une conséquence de faits n'est pas attaquer.", b: "Se souvenir des faits, c'est juger la personne." }
+];
+
+// ======================
+// MANIPULE-MOI : phrases toutes faites, la carte se retourne
+// ======================
+var MM_N = 6;
+var mmCur = null;
+
+function mmState() {
+  if (!me.mm) me.mm = { s: {}, n: 0, ok: 0 };
+  if (!me.mm.s) me.mm.s = {};
+  return me.mm;
+}
+function mmSave() {
+  saveSession();
+  if (window.db && me.email) { try { window.db.ref('users/' + myUid + '/mm').set(me.mm); } catch(e) {} }
+}
+function mmSeenCount() {
+  var s = mmState().s, n = 0, i;
+  for (i = 0; i < MM.length; i++) { if (s[MM[i].id]) n++; }
+  return n;
+}
+// 6 phrases : 2 faciles, 2 moyennes, 2 subtiles ; les phrases jamais vues passent en premier
+function mmPick() {
+  var plan = [1, 1, 2, 2, 3, 3], st = mmState().s, out = [], used = {}, i, lvl, pool, fresh, c, k;
+  for (i = 0; i < plan.length; i++) {
+    lvl = plan[i];
+    pool = MM.filter(function(m) { return m.lv === lvl && !used[m.id]; });
+    fresh = pool.filter(function(m) { return !st[m.id]; });
+    c = fresh.length ? fresh : pool;
+    k = Math.floor(Math.random() * c.length);
+    out.push(c[k]); used[c[k].id] = 1;
+  }
+  return out;
+}
+function mmFmt(t) { return vdEsc(t).replace(/ — /g, '<br>— '); }
+function mmTop(label, pct) {
+  var t = document.getElementById('mm-lvl'); if (t) t.textContent = label;
+  var x = document.getElementById('mm-xp'); if (x) x.style.width = pct + '%';
+}
+function mmBtn(label, fn, cls) {
+  var b = document.getElementById('mm-go');
+  if (!b) return;
+  b.textContent = label;
+  b.className = 'gbtn ' + (cls || 'or');
+  b.onclick = fn;
+  b.style.display = 'flex';
+}
+function mmHideBtn() { var b = document.getElementById('mm-go'); if (b) b.style.display = 'none'; }
+function mmBack() { mmCur = null; switchTab('mmh'); }
+
+function mmStart() {
+  mmCur = { items: mmPick(), qi: 0, ok: 0, ans: false };
+  go('mm');
+  mmPaint();
+}
+function mmPaint() {
+  var c = mmCur, m = c.items[c.qi], h = '', sc = document.getElementById('mm-scroll');
+  c.ans = false;
+  mmTop('Phrase ' + (c.qi + 1), Math.round((c.qi / c.items.length) * 100));
+  h += '<div class="mmq">Y a-t-il une technique rhétorique dans cette phrase ?</div>';
+  h += '<div class="mmsc"><div class="mmcard" id="mm-card">';
+  h += '<div class="mmf mmfr"><div class="mmqt">&ldquo;</div><div class="mmph">' + mmFmt(m.p) + '</div></div>';
+  h += '<div class="mmf mmbk" id="mm-back"></div>';
+  h += '</div></div>';
+  h += '<div class="mmrow" id="mm-ans"><button class="gbtn" style="background:#FFE7D3;color:#14141F;" onclick="mmAnswer(true)">Oui</button><button class="gbtn" style="background:#EADFFD;color:#14141F;" onclick="mmAnswer(false)">Non</button></div>';
+  h += '<div id="mm-res"></div>';
+  document.getElementById('mm-body').innerHTML = h;
+  if (sc) sc.scrollTop = 0;
+  mmHideBtn();
+}
+function mmAnswer(v) {
+  var c = mmCur, m, truth, ok, st, b, h, r, last;
+  if (!c || c.ans) return;
+  c.ans = true;
+  m = c.items[c.qi]; truth = m.t >= 0; ok = (v === truth); st = mmState();
+  if (ok) c.ok++;
+  st.s[m.id] = 1; st.n = (st.n || 0) + 1; if (ok) st.ok = (st.ok || 0) + 1;
+  mmSave();
+  h = '<div class="mmtag ' + (truth ? 'y' : 'n') + '">' + (truth ? 'OUI' : 'NON') + '</div>';
+  h += '<div class="mmtech">' + (truth ? vdEsc(DECO[m.t].nom) : 'Aucune technique') + '</div>';
+  h += '<div class="mmex">' + vdEsc(m.e) + '</div>';
+  h += '<div class="mmbel"><b>LA CROYANCE À LÂCHER</b>' + vdEsc(m.b) + '</div>';
+  b = document.getElementById('mm-back'); if (b) b.innerHTML = h;
+  document.getElementById('mm-card').className = 'mmcard flip';
+  document.getElementById('mm-ans').style.display = 'none';
+  r = document.getElementById('mm-res');
+  if (r) { r.innerHTML = '<div style="text-align:center;font-size:16px;font-weight:900;color:' + (ok ? '#15803D' : '#C2410C') + ';">' + (ok ? 'Bien vu !' : 'Elle t\'a eu. Regarde la carte.') + '</div>'; }
+  if (ok) { try { confetti(10); } catch(e) {} }
+  last = (c.qi >= c.items.length - 1);
+  mmTop('Phrase ' + (c.qi + 1), Math.round(((c.qi + 1) / c.items.length) * 100));
+  mmBtn(last ? 'Voir mon résultat' : 'Phrase suivante', mmNext, 'or');
+}
+function mmNext() {
+  var c = mmCur;
+  if (!c) return;
+  c.qi++;
+  if (c.qi >= c.items.length) { mmEnd(); } else { mmPaint(); }
+}
+function mmEnd() {
+  var c = mmCur, sc = c.ok, tot = c.items.length, h, msg;
+  mmTop('Résultat', 100);
+  if (sc >= 5) msg = 'Tu ne te fais pas avoir facilement.';
+  else if (sc >= 3) msg = 'Pas mal, mais certaines ficelles passent encore.';
+  else msg = 'Elles t\'ont eu. Normal : ces phrases sont faites pour ça.';
+  h = '<div style="text-align:center;padding:24px 8px;">';
+  h += '<div style="font-size:54px;font-weight:900;color:#14141F;line-height:1;">' + sc + ' / ' + tot + '</div>';
+  h += '<div style="font-size:20px;font-weight:900;color:#14141F;margin-top:12px;">' + msg + '</div>';
+  h += '</div>';
+  h += '<button class="gbtn wh" style="margin-top:6px;" onclick="mmBack()">Retour à Manipule-moi</button>';
+  document.getElementById('mm-body').innerHTML = h;
+  if (sc >= 4) { try { confetti(sc >= 5 ? 100 : 60); } catch(e) {} }
+  mmBtn('Une autre série', mmStart, 'or');
+}
+
+// onglet Manipule-moi (page d'accueil de la rubrique)
+function buildMm() {
+  var body = document.getElementById('mmh-body');
+  if (!body) return;
+  var st = mmState(), h = '';
+  h += '<div style="flex:1 1 auto;display:flex;flex-direction:column;justify-content:center;border-radius:20px;background:linear-gradient(135deg,#FFE7D3,#EADFFD);border:2px solid #14141F;box-shadow:0 4px 0 #14141F;padding:22px 20px;margin-bottom:18px;min-height:300px;">';
+  h += '<div style="font-size:13px;font-weight:900;letter-spacing:2px;color:#6D28D9;">LA RÈGLE</div>';
+  h += '<div style="font-size:20px;font-weight:800;color:#14141F;line-height:1.45;margin-top:10px;">Tu lis une phrase qu\'on entend partout. Tu dis s\'il y a une technique derrière. Puis la carte se retourne et te donne la réponse.</div>';
+  h += '<div style="margin-top:22px;"><button class="gbtn or" onclick="mmStart()">Jouer</button></div>';
+  h += '</div>';
+  if (st.n) {
+    h += '<div style="flex:0 0 auto;background:#FFFFFF;border:2px solid #14141F;box-shadow:0 4px 0 #14141F;border-radius:16px;padding:14px;text-align:center;"><div style="font-size:30px;font-weight:900;color:#14141F;line-height:1;">' + (st.ok || 0) + ' / ' + st.n + '</div><div style="font-size:13px;font-weight:800;color:#3A3A4A;margin-top:6px;">bonnes réponses</div></div>';
+  }
+  body.innerHTML = h;
+}
+
+function buildHome() {
+  var body = document.getElementById('home-body');
+  if (!body) return;
+  var cl = CLIENTS.filter(function(c){ return c.id === me.clientId; })[0] || CLIENTS[0];
+  var done = enqProg(cl.id);
+  var h = '';
+  h += '<div style="font-size:28px;font-weight:900;color:#14141F;line-height:1.1;margin-bottom:18px;">Mes dossiers</div>';
+  // carte du client en cours
+  h += '<div style="border-radius:20px;background:' + mixHex(cl.c2, 0.72) + ';border:1.5px solid ' + mixHex(cl.c2, 0.45) + ';border-left:8px solid ' + cl.c2 + ';padding:20px 18px;margin-bottom:26px;">';
+  h += avatarImg(cl.id, 72, 'float:right;margin-left:10px;');
+  h += '<div style="font-size:11px;font-weight:800;letter-spacing:3px;color:#4A4A5A;text-transform:uppercase;">Votre client</div>';
+  h += '<div style="font-size:30px;font-weight:900;color:#14141F;line-height:1.1;margin-top:4px;">' + cl.name + '</div>';
+  h += '<div style="font-size:14px;font-weight:700;color:#3A3A4A;margin-top:2px;">' + cl.serie + '</div>';
+  h += '<div style="display:inline-block;margin-top:12px;padding:5px 12px;border-radius:999px;background:#FFFFFF;border:1px solid #F3C0C6;font-size:12px;font-weight:800;color:#B3202F;">Accusé de ' + (cl.charge || '—') + '</div>';
+  h += '<div style="display:flex;gap:6px;margin:18px 0 8px;">';
+  var i;
+  for (i = 0; i < ENQ_LEVELS; i++) {
+    var bg = i < done ? '#15803D' : (i === done ? '#C2410C' : '#FFFFFF');
+    h += '<div style="flex:1;height:8px;border-radius:999px;background:' + bg + ';border:1px solid ' + (i <= done && done < ENQ_LEVELS || i < done ? 'transparent' : '#DADAE3') + ';"></div>';
+  }
+  h += '</div>';
+  var label = done >= ENQ_LEVELS ? 'Tous les dossiers résolus' : 'Dossier ' + (done + 1) + ' sur ' + ENQ_LEVELS;
+  h += '<div style="font-size:13px;font-weight:800;color:#14141F;margin-bottom:16px;">' + label + '</div>';
+  if (done >= ENQ_LEVELS) {
+    h += '<button class="btn bp" style="min-height:54px;font-size:16px;" onclick="go(\'client-select\');buildClientSelect();">Choisir un autre client</button>';
+  } else {
+    h += '<button class="btn bp" style="min-height:54px;font-size:16px;" onclick="startEnquete(\'' + cl.id + '\')">' + (done === 0 ? 'Ouvrir le dossier' : 'Continuer') + '</button>';
+  }
+  h += '</div>';
+  // autres clients
+  h += '<div style="font-size:12px;font-weight:800;letter-spacing:2px;color:#4A4A5A;text-transform:uppercase;margin-bottom:10px;">Autres clients</div>';
+  CLIENTS.forEach(function(c) {
+    if (c.id === cl.id) return;
+    var d = enqProg(c.id);
+    h += '<div onclick="startEnquete(\'' + c.id + '\')" style="display:flex;align-items:center;gap:12px;min-height:60px;padding:10px 14px;margin-bottom:10px;border-radius:14px;background:#F7F7FB;border:1.5px solid #E3E3EA;border-left:6px solid ' + c.c2 + ';cursor:pointer;">';
+    h += avatarImg(c.id, 40);
+    h += '<div style="flex:1;min-width:0;"><div style="font-size:16px;font-weight:900;color:#14141F;">' + c.name + '</div><div style="font-size:12.5px;font-weight:700;color:#3A3A4A;">' + c.serie + '</div></div>';
+    h += '<div style="font-size:13px;font-weight:800;color:' + (d >= ENQ_LEVELS ? '#15803D' : '#14141F') + ';">' + d + '/' + ENQ_LEVELS + '</div>';
+    h += '<div style="font-size:20px;font-weight:800;color:#14141F;">›</div></div>';
+  });
+  body.innerHTML = h;
+}
+
+// ======================
+// ENQUÊTE : trouver le vice de procédure (pas de chrono)
+// ======================
+var ENQ_LEVELS = 4;
+var ENQ = {"ghost":[{"titre":"Le quai et le club","intro":"Marcus Dellin est mort dans un entrepôt du port. L'accusation reproche à Ghost de l'y avoir rejoint et de l'avoir tué.","pieces":["Rapport de police : Marcus Dellin est découvert à 23 h 10 dans l'entrepôt du quai 9 ; le décès remonte à 22 h 45 environ.","Témoin : Une cliente du Verso, club du centre-ville, a trinqué avec Ghost au bar à 22 h 45 pile.","Caméra : Le portail du quai 9 filme un homme en manteau clair entrant à 22 h 20 ; son visage n'est pas visible.","Gardien : Le gardien du quai 9 jure avoir vu Ghost devant l'entrepôt à 22 h 45, une cigarette à la main."],"vice":[1,3],"expl":"À 22 h 45, une cliente place Ghost au bar du Verso, au centre-ville, et le gardien le place devant l'entrepôt du quai 9. Il ne peut être aux deux endroits à la même minute.","indice":"Comparez où se trouve Ghost à 22 h 45."},{"titre":"La berline noire","intro":"Un homme est mort derrière le restaurant l'Imperial. L'accusation affirme que Ghost a pris la fuite en voiture juste après.","pieces":["Rapport de police : Un homme est mort le 8 juin vers 22 h 30 dans la ruelle de l'Imperial ; un véhicule sombre a démarré ensuite.","Témoin : Le voiturier assure avoir vu Ghost partir à 22 h 35 au volant de sa berline noire, immatriculée KX-4410.","Relevé bancaire : Ghost a réglé par carte un dîner de quatre couverts à l'Imperial le 8 juin à 21 h 50.","Garagiste : Le 8 juin, la berline noire KX-4410 est restée à l'atelier Dorsey de 18 h au lendemain 8 h, portes closes.","Cheffe de salle : Le groupe de Ghost a quitté la table vers 22 h 15 pour le salon privé."],"vice":[1,3],"expl":"Le voiturier voit Ghost partir à 22 h 35 dans la berline KX-4410. Or le garagiste certifie que cette voiture est restée enfermée à l'atelier toute la nuit.","indice":"Une voiture ne peut pas être à deux endroits : suivez la berline."},{"titre":"Le bureau du Nocturne","intro":"Alec Brandt a été retrouvé sans vie dans son bureau fermé du Nocturne. L'accusation soutient que Ghost y est entré de nuit avec une clé.","pieces":["Rapport de police : Alec Brandt est retrouvé sans vie le 13 mai à 6 h 40 dans son bureau du Nocturne ; décès le 12 vers 23 h.","Témoin : Le vestiaire du Nocturne indique que Ghost a repris son manteau le 12 mai à 23 h 30 et quitté le club.","Serrurier : La serrure du bureau a été changée le 10 mai ; elle n'accepte plus aucune clé antérieure à cette date.","Caméra : Le couloir du bureau montre le comptable y entrer avec une clé le 12 mai à 22 h 20 et en ressortir à 22 h 40.","Registre : Le 11 mai, Brandt a remis deux clés neuves du bureau à son comptable.","Accusation : Ghost serait entré dans le bureau avec la clé que Brandt lui avait remise le 3 mai."],"vice":[2,5],"expl":"La clé remise à Ghost le 3 mai date d'avant le changement de serrure du 10 mai. Elle ne pouvait donc plus ouvrir la porte le 12 mai.","indice":"Regardez les dates, pas les heures."},{"titre":"Le bureau de la marina","intro":"Teddy Vance est mort dans son bureau de la marina de Sorel. L'accusation voit en Ghost le dernier visiteur et le seul mobile possible.","pieces":["Rapport de police : Teddy Vance est retrouvé sans vie le 14 à 7 h 00 dans son bureau de la marina ; décès le 13 vers 21 h 30.","Caméra : Le parking de la marina filme la berline de Ghost entrant le 13 à 21 h 05 et ressortant à 21 h 50.","Témoin : La secrétaire de Vance l'a entendu appeler Ghost le 13 à 20 h 50 depuis la ligne fixe de son bureau.","Relevé téléphonique : Le portable de Ghost n'a passé aucun appel sortant le 13 entre 19 h 00 et 22 h 00.","Gardien : Le gardien a vu Ghost quitter le bureau de Vance à 21 h 45, l'air calme, les mains vides.","Expert : Le bureau était en ordre ; aucun signe de lutte n'a été relevé.","Opérateur : La ligne fixe du bureau de Vance, résiliée le 3 pour impayé, était coupée le 13 : aucun appel émis.","Gardien : Aucun autre véhicule n'est entré dans le parking de la marina le 13 après 20 h 00."],"vice":[2,6],"expl":"La secrétaire affirme que Vance a téléphoné depuis la ligne fixe du bureau le 13. Or l'opérateur atteste que cette ligne était coupée depuis le 3 et n'a émis aucun appel.","indice":"Un appel a-t-il vraiment pu partir de là ?"}],"assane":[{"titre":"Le soir au théâtre","intro":"Le collier « Étoile de Sorel » a été volé au musée Vaudrier. L'accusation désigne Assane, qu'un gardien dit avoir vu sur place.","pieces":["Caméra : Le théâtre de l'Oriel, à Lyon, filme Assane à son fauteuil, rang 4, de 19 h 50 à 21 h 10 sans interruption.","Rapport de police : Le collier « Étoile de Sorel » a disparu de la vitrine du musée Vaudrier, à Paris, entre 20 h 00 et 20 h 30.","Gardien : Un gardien du musée Vaudrier dit avoir vu Assane dans la salle des bijoux à 20 h 15.","Expert : La vitrine a été ouverte à l'aide d'un outil fin ; l'alarme ne s'est pas déclenchée."],"vice":[0,2],"expl":"À 20 h 15, le gardien voit Assane à Paris, au musée. À la même heure, la caméra du théâtre le montre sans interruption à Lyon.","indice":"Où est Assane à 20 h 15 ?"},{"titre":"Le tableau et la mallette","intro":"Le tableau « Le Phare » a disparu de l'hôtel des ventes Marbeuf. L'accusation affirme qu'Assane l'a emporté à sa sortie.","pieces":["Catalogue : « Le Phare » est une peinture sur panneau de bois de 1,20 m x 0,90 m, rigide et non roulable.","Rapport de police : « Le Phare » a disparu de l'hôtel des ventes Marbeuf entre 21 h 30 et 22 h 00, sans effraction.","Alarme : Le détecteur de la salle d'exposition s'est déclenché à 21 h 52, puis a été coupé à 21 h 53.","Vestiaire : Assane a repris son manteau à 22 h 10 et a quitté le hall par la porte principale.","Accusation : Assane aurait emporté le tableau dans une mallette plate de 50 cm de côté, vue à sa sortie à 22 h 10."],"vice":[0,4],"expl":"Le tableau mesure 1,20 m sur 0,90 m et ne peut ni se rouler ni se plier. Il ne peut donc pas tenir dans une mallette de 50 cm de côté.","indice":"Comparez la taille de l'objet et celle du contenant."},{"titre":"Le coffre Maurel","intro":"Le coffre du joaillier Maurel a été vidé. L'accusation prétend qu'Assane l'a ouvert grâce au code d'un employé.","pieces":["Rapport de police : Le coffre de la bijouterie Maurel, fermé le lundi à 18 h 00, est retrouvé ouvert et vide le vendredi à 8 h 00.","Accusation : Assane a vidé le coffre le mercredi à 22 h 00, grâce au code figurant dans le carnet de notes d'un employé.","Employé : Je n'ai donné le code à personne, mais mon carnet de notes a disparu le mardi.","Relevé téléphonique : Le portable d'Assane borne près de la boutique Maurel le mercredi à 21 h 50.","Fabricant : Le coffre a un temporisateur de 72 h : aucune ouverture n'est possible avant l'échéance, même avec le bon code.","Expert : Le code à six chiffres noté dans le carnet de l'employé correspond bien à ce coffre."],"vice":[1,4],"expl":"Fermé le lundi à 18 h, le coffre ne pouvait s'ouvrir que le jeudi à 18 h au plus tôt (72 h). Assane n'a donc pas pu le vider le mercredi à 22 h.","indice":"Faites le calcul : lundi 18 h, plus 72 heures."},{"titre":"Les camées de la Vieille Monnaie","intro":"Trois camées ont été volés au musée de la Vieille Monnaie. L'accusation dit qu'Assane a repéré la vitrine blindée avant le vol.","pieces":["Rapport de police : Les trois camées de la collection Roselle ont disparu le 15 mars, de nuit, du musée de la Vieille Monnaie.","Installateur : La nouvelle vitrine blindée des Camées, fabriquée en atelier, n'a quitté l'atelier que le 12 mars ; livrée au musée ce jour-là, elle a été montée le 13.","Directrice : L'ancienne vitrine a été retirée le 8 mars ; les camées étaient alors conservés au coffre.","Témoin : Un agent d'entretien a croisé Assane dans le hall le 14 mars à 18 h, un plan à la main.","Relevé téléphonique : Le portable d'Assane a borné près du musée le 14 mars de 17 h 30 à 19 h 00.","Accusation : Le téléphone d'Assane contient des photos de la nouvelle vitrine blindée des Camées, prises dans la salle du musée le 10 mars à 15 h 20.","Alarme : Le système a été désactivé le 15 mars à 2 h 10 avec le code de la directrice.","Expert : Les trois camées pèsent 90 g au total et tiennent dans une poche."],"vice":[1,5],"expl":"Les photos montrent la nouvelle vitrine dans la salle du musée le 10 mars. Or elle n'a quitté l'atelier que le 12 mars : elle n'existait pas encore dans le musée.","indice":"Une photo peut-elle précéder son sujet ?"}],"annalise":[{"titre":"Conférence et parking","intro":"Le Dr Lowell Hart est mort sur le parking de la faculté de droit. Annalise est accusée de complicité de meurtre.","pieces":["Rapport de police : Le Dr Lowell Hart est retrouvé sans vie à 22 h 30 sur le parking de la faculté ; décès vers 21 h 00.","Gardien : Le portail du parking de la faculté est resté ouvert toute la soirée, sans contrôle des entrées.","Caméra : L'amphithéâtre de la fondation Marlow, à 15 km de la faculté, filme Annalise en conférence de 20 h 30 à 22 h 00.","Témoin : Un étudiant affirme avoir vu Annalise parler avec Hart sur le parking de la faculté vers 21 h 00."],"vice":[2,3],"expl":"Vers 21 h, un étudiant place Annalise sur le parking de la faculté. À ce moment, la caméra la montre en conférence à 15 km de là.","indice":"Où est Annalise vers 21 h ?"},{"titre":"Le casier introuvable","intro":"Un dossier a été volé chez Mme Orsay. Annalise est accusée d'avoir aidé un étudiant à le cacher dans une consigne.","pieces":["Rapport de police : Le dossier volé chez Mme Orsay est retrouvé le 9 mai à 10 h dans un casier de la gare de Wexford.","Relevé téléphonique : Annalise appelle Sam le 8 mai à 17 h 55 ; la conversation dure deux minutes.","Témoin : Sam déclare qu'Annalise lui a remis le 8 mai la clé du casier 214 pour y déposer le dossier.","Caméra : Sam est filmé à la consigne de la gare le 8 mai à 18 h 40, un dossier sous le bras.","Gérant : La consigne de la gare de Wexford compte 180 casiers, numérotés de 1 à 180."],"vice":[2,4],"expl":"Sam dit avoir reçu la clé du casier 214. Or la consigne de la gare ne compte que 180 casiers : le casier 214 n'existe pas.","indice":"Vérifiez le numéro cité."},{"titre":"La chambre du Grand Harlow","intro":"Le Dr Hart est mort à l'hôtel du Grand Harlow. L'accusation prétend qu'Annalise a renseigné un étudiant sur l'endroit où le trouver.","pieces":["Hôtelier : Hart a réservé par téléphone à 20 h 30 le 20 mars ; la chambre 8 lui a été attribuée à ce moment, au hasard.","Rapport de police : Le Dr Hart est décédé le 20 mars à l'hôtel du Grand Harlow, chambre 8, entre 22 h 00 et 23 h 00.","Relevé téléphonique : Annalise appelle Sam le 20 mars à 19 h 00 ; la conversation dure six minutes.","Témoin : Sam déclare qu'à 19 h 00 le 20 mars, Annalise lui a indiqué que Hart serait chambre 8 du Grand Harlow.","Barman : Hart a pris un thé au bar de l'hôtel à 21 h 30, seul à sa table.","Caméra : Le hall de l'hôtel montre Sam entrer à 21 h 40 et ressortir à 22 h 30."],"vice":[0,3],"expl":"Sam affirme qu'à 19 h Annalise annonçait la chambre 8. Or Hart n'a réservé qu'à 20 h 30 et cette chambre lui a été attribuée alors, au hasard : personne ne pouvait la connaître avant.","indice":"Qui pouvait savoir quoi, et à quelle heure ?"},{"titre":"Le téléphone du Dr Hart","intro":"Le téléphone du Dr Hart a disparu. L'accusation dit qu'Annalise a aidé Sam à le jeter dans la rivière Aube.","pieces":["Rapport de police : Le téléphone du Dr Hart, disparu le 12 avril, ne s'est plus allumé après 22 h 52 et n'a jamais été retrouvé.","Caméra : La faculté filme Annalise et Sam sortant ensemble du bâtiment le 12 avril à 22 h 45.","Relevé téléphonique : Annalise appelle Sam le 12 avril à 22 h 35 ; l'appel dure une minute.","Témoin : Sam déclare qu'Annalise l'a accompagné le 12 avril vers 23 h 15 sur le pont Saint-Elme, d'où il a jeté le téléphone.","Pêcheur : Un pêcheur a aperçu deux silhouettes sur la rive nord de l'Aube le 12 avril vers 23 h 00.","Greffe : Sam a été interrogé le 14 avril ; il a modifié sa déclaration à deux reprises.","Banque : Annalise a retiré 200 euros à un distributeur de la rue du Port le 12 avril à 21 h 10.","Mairie : Le tablier du pont Saint-Elme a été déposé le 2 avril ; le nouveau sera posé le 28 mai, il ne reste que les piles."],"vice":[3,7],"expl":"Sam situe le geste sur le pont Saint-Elme le 12 avril. Or la mairie indique que son tablier est déposé du 2 avril au 28 mai : on ne peut ni y marcher ni s'y tenir.","indice":"Un lieu peut-il exister à la date citée ?"}],"sully":[{"titre":"Le parking de Larch Court","intro":"Londres. Sully est accusé du meurtre de Marcus Dell, tué au parking Larch Court, cité de Brackley, mardi vers 22 h 15.","pieces":["Témoin : Une voisine affirme avoir vu Sully quitter en courant le parking Larch Court vers 22 h 15.","Rapport de police : Marcus Dell est retrouvé sans vie au parking Larch Court ; le décès date d'environ 22 h 15.","Autopsie : Une seule blessure, aucune trace de lutte ; la mort a été immédiate.","Caméra : La caméra du Blue Lantern, à 3 km de là, montre Sully au comptoir de 22 h 00 à 22 h 40."],"vice":[0,3],"expl":"À 22 h 15, la voisine place Sully au parking, alors que la caméra du Blue Lantern, à 3 km, le filme au comptoir de 22 h 00 à 22 h 40. Il ne peut être aux deux endroits.","indice":"Regardez où se trouve Sully à 22 h 15."},{"titre":"La camionnette fantôme","intro":"Londres. Sully est accusé du meurtre de Ray Okoro, retrouvé dans le local poubelles de Hatch Row, mardi soir.","pieces":["Rapport de police : Ray Okoro est trouvé sans vie dans le local poubelles de Hatch Row, mercredi à 6 h 30.","Témoin : Un gardien dit avoir vu la camionnette blanche de Sully devant le local mardi à 21 h, moteur allumé.","Autopsie : Décès survenu mardi entre 20 h 30 et 22 h, sans signe de déplacement du corps.","Relevé téléphonique : Sully a reçu un appel de la victime mardi à 20 h 10, durée 40 secondes.","Fourrière municipale : Camionnette blanche de Sully enlevée mardi à 17 h 40, restituée mercredi à 9 h."],"vice":[1,4],"expl":"Le gardien voit la camionnette de Sully devant le local mardi à 21 h. Or elle est en fourrière de mardi 17 h 40 à mercredi 9 h : elle ne pouvait pas s'y trouver.","indice":"Suivez le véhicule de Sully."},{"titre":"Le quai de Kestrel Wharf","intro":"Londres. Sully est accusé du meurtre de Dante Rowe, agressé sur le quai de la station Kestrel Wharf, un soir de semaine, vers 20 h 15.","pieces":["Rapport de police : Aucune arme retrouvée ; le quai de Kestrel Wharf est fermé au public à partir de 20 h 20.","Appel d'urgence : À 20 h 12, Dante Rowe signale une agression à Kestrel Wharf ; la ligne se coupe à 20 h 14.","Métro : Passe de Sully validé à Alder Cross à 19 h 50, sans sortie avant Kestrel Wharf ; rame directe, 45 minutes de trajet.","Rapport médical : Décès constaté à 20 h 50 ; la mort remonte à moins de quarante minutes.","Relevé téléphonique : Sully a appelé sa mère à 19 h 48 ; durée 2 minutes.","Témoin : Un vendeur affirme avoir vu Sully sur le quai de Kestrel Wharf à 20 h 10, juste avant le cri."],"vice":[2,5],"expl":"Parti d'Alder Cross à 19 h 50 pour 45 minutes de trajet direct, Sully n'arrive à Kestrel Wharf qu'à 20 h 35. Le vendeur le voit pourtant sur le quai à 20 h 10.","indice":"Faites le calcul du trajet."},{"titre":"La tour B de Harrow House","intro":"Londres. Sully est accusé du meurtre de Théo Marsh, tué dans l'escalier de la tour B de Harrow House, un soir de mars, vers 19 h 30.","pieces":["Rapport de police : Théo Marsh est découvert sans vie à 20 h 05 dans l'escalier de la tour B de Harrow House.","Rapport de police : L'appareil de la victime, saisi sur place à 20 h 30, est resté sous scellé jusqu'au lendemain.","Autopsie : Décès survenu entre 19 h 00 et 19 h 45, sans déplacement du corps.","Témoin : Une habitante de la tour B a entendu une dispute dans l'escalier vers 19 h 20.","Caméra : Hall de Harrow House ; Sully entre à 19 h 10 et ressort à 19 h 35, les mains vides.","Relevé téléphonique : Un SMS envoyé à 21 h 15 depuis l'appareil de la victime prie Sully de « venir à l'entrepôt ».","Témoin : Un voisin dit avoir croisé Sully au rez-de-chaussée vers 19 h 30, calme, sans sac.","Perquisition : Au domicile de Sully, aucun objet appartenant à la victime n'a été retrouvé."],"vice":[1,5],"expl":"L'appareil de la victime est saisi à 20 h 30 et reste sous scellé jusqu'au lendemain. Il ne peut donc pas avoir envoyé un SMS à 21 h 15.","indice":"Où était le téléphone de la victime ?"}],"tommy":[{"titre":"Noyade à Saltley","intro":"Birmingham, 1921. Tommy est accusé du meurtre d'Albert Finch, jeté dans le canal de Saltley un samedi soir, vers 21 h.","pieces":["Rapport de police : Le corps d'Albert Finch est repêché dans le canal de Saltley dimanche à 6 h 00 ; mort vers 21 h samedi.","Témoin : Un batelier jure avoir vu Tommy pousser Finch dans le canal samedi à 21 h, quai de Saltley.","Registre : Le Grand Hôtel de Worcester, à 40 km, note que Tommy a dîné samedi de 20 h à 22 h devant le directeur.","Autopsie : Poumons remplis d'eau ; la victime s'est noyée."],"vice":[1,2],"expl":"Le batelier voit Tommy à Saltley samedi à 21 h. Le registre de l'hôtel le place à Worcester, à 40 km, de 20 h à 22 h ce même soir.","indice":"Comparez les lieux, à la même heure."},{"titre":"Le coup de la brasserie","intro":"Birmingham, 1921. Tommy est accusé du meurtre d'Albert Finch, tué dans la cour de la brasserie Dunmore, un soir de décembre.","pieces":["Médecin légiste : Aucune balle ni trace de poudre ; la mort est due à un coup violent porté à la nuque.","Rapport de police : Albert Finch est découvert dans la cour de la brasserie Dunmore à minuit, mort depuis environ deux heures.","Télégramme : À 21 h 30, Tommy prévient son frère qu'il passe à la brasserie Dunmore « pour affaires ».","Inventaire : Tommy était connu pour porter un revolver à la ceinture depuis son retour du front.","Témoin : Le portier jure avoir vu Tommy tirer sur Finch à bout portant, vers 22 h."],"vice":[0,4],"expl":"Le portier décrit un tir à bout portant. Le médecin légiste ne relève ni balle ni trace de poudre : Finch est mort d'un coup à la nuque.","indice":"Comparez l'arme décrite et la blessure."},{"titre":"Mort annoncée","intro":"Birmingham, 1922. Tommy est accusé du meurtre du comptable Edwin Pratt, mort dans son bureau de Digbeth.","pieces":["Journal : L'édition du matin du mardi, tirée à 5 h 00, annonce la mort d'Edwin Pratt dans son bureau de Digbeth.","Rapport de police : Aucune effraction ; la porte du bureau a été ouverte avec la clé de Pratt, retrouvée sur lui.","Lettre : Lundi, Pratt écrit à Tommy pour réclamer le règlement de ses honoraires sous huit jours.","Médecin légiste : Edwin Pratt est mort mardi entre 10 h 00 et 12 h 00, d'un coup à la tête.","Témoin : La secrétaire dit avoir quitté Pratt vivant lundi à 18 h 00 et l'avoir retrouvé mort mardi.","Inventaire : Le coffre du bureau est intact ; aucun vol n'est constaté."],"vice":[0,3],"expl":"Le journal, tiré à 5 h mardi, annonce déjà la mort de Pratt. Selon le médecin, il n'est mort que mardi entre 10 h et 12 h, bien après l'impression.","indice":"Regardez l'ordre des événements."},{"titre":"La ruelle sans lumière","intro":"Birmingham, 1921. Tommy est accusé d'avoir tué le bookmaker Silas Wren dans Cheapside Lane, la nuit du 14 octobre.","pieces":["Rapport de police : Silas Wren est trouvé sans vie dans Cheapside Lane le 15 octobre à 5 h 40 par un laitier.","Témoin : Une locataire du n° 9 dit avoir reconnu Tommy « à la lueur du réverbère » sortant de la ruelle vers minuit, le 14.","Médecin légiste : Mort survenue entre 23 h 30 et 1 h 00, sans déplacement du corps.","Télégramme : Le 14 à 18 h, Wren télégraphie : « Rendez-vous ce soir, minuit, dans la ruelle. »","Inventaire : Le carnet de paris de Wren est retrouvé dans sa poche, intact.","Témoin : Un garçon d'écurie dit avoir vu Tommy au Crown Tavern jusqu'à 23 h 20, à dix minutes de la ruelle.","Perquisition : Aucune arme ni objet appartenant à Wren n'a été trouvé chez Tommy.","Mairie : Les réverbères de Cheapside Lane sont éteints du 12 au 16 octobre pour réparation de la conduite de gaz."],"vice":[1,7],"expl":"La locataire dit avoir reconnu Tommy à la lueur du réverbère, le 14 vers minuit. Or les réverbères de la ruelle sont éteints du 12 au 16 octobre.","indice":"Que pouvait-on voir cette nuit-là ?"}],"walter":[{"titre":"Le café du directeur","intro":"Albuquerque. Walter est accusé d'avoir empoisonné le café de Harlan Pruitt, directeur de Calder & Fenn, mardi vers 10 h.","pieces":["Rapport de toxicologie : Le café de Pruitt contenait une substance toxique ; l'ingestion date de mardi vers 10 h.","Témoin : La réceptionniste a vu Walter entrer seul dans le bureau de Pruitt mardi à 9 h 50.","Rapport médical : Pruitt est hospitalisé à 10 h 45 pour des vomissements ; son état est stable.","Pointage : Walter a pointé au lycée Jesse Ames, à 25 km, mardi de 8 h 00 à 12 h 00 sans interruption."],"vice":[1,3],"expl":"La réceptionniste place Walter chez Pruitt mardi à 9 h 50. Le pointage le situe au lycée, à 25 km, sans interruption de 8 h à 12 h.","indice":"Regardez où est Walter mardi matin."},{"titre":"La bouteille du comptoir","intro":"Albuquerque. Walter est accusé d'avoir empoisonné Irma Voss, gérante d'une laverie, avec une boisson posée sur son comptoir un vendredi.","pieces":["Rapport de police : Irma Voss est prise de malaise à 15 h 30 à la laverie Sunrise, puis hospitalisée.","Caméra : Walter entre à la laverie à 14 h 55 et en ressort à 15 h 05.","Scellé : La bouteille saisie sur le comptoir est en plastique transparent, étiquette d'une marque de jus.","Rapport de toxicologie : Substance toxique dans le sang de Voss et dans la bouteille saisie sur le comptoir.","Témoin : Un client a vu Walter poser vers 15 h une bouteille en verre vert sur le comptoir, la seule de l'après-midi."],"vice":[2,4],"expl":"Le client décrit une bouteille en verre vert, la seule posée de l'après-midi. La bouteille empoisonnée saisie sur le comptoir est en plastique transparent.","indice":"Regardez la matière de la bouteille."},{"titre":"Le produit de Moss","intro":"Albuquerque. Walter est accusé d'avoir empoisonné Leland Moss, son ancien associé, avec un produit acheté pour l'occasion.","pieces":["Rapport de police : Leland Moss s'effondre le 20 mars lors d'un dîner chez lui ; il meurt à l'hôpital le lendemain.","Fabricant : Le lot n° 7731 a été conditionné en usine le 10 mars et expédié aux revendeurs le 12 mars.","Rapport de toxicologie : Le poison retrouvé chez Moss provient du lot n° 7731, vendu en flacons de 100 ml.","Témoin : L'épouse de Moss a vu Walter passer chez eux le 19 mars pour rendre un livre.","Facture : Un fournisseur de Santa Fe a vendu un flacon du lot n° 7731 à Walter le 3 mars, payé en espèces.","Registre du traiteur : Le dîner du 20 mars comptait six convives ; le plat principal a été servi à 20 h."],"vice":[1,4],"expl":"Walter aurait acheté le lot n° 7731 le 3 mars. Or ce lot n'a été conditionné que le 10 mars et expédié le 12 : l'achat est antérieur à sa fabrication.","indice":"Comparez les dates du lot n° 7731."},{"titre":"Le badge désactivé","intro":"Albuquerque. Walter est accusé d'avoir empoisonné le gardien Cyrus Bell via sa thermos, au laboratoire du lycée, le 18 novembre au soir.","pieces":["Rapport de police : Cyrus Bell est trouvé inconscient dans la salle des professeurs à 21 h 30, le 18 novembre.","Témoin : Un élève de l'internat croit avoir vu un homme en blouse près du laboratoire vers 20 h 45.","Ressources humaines : Le badge n° 0457, attribué à Walter, a été désactivé le 12 novembre lors de sa suspension.","Toxicologie : La thermos de Bell, saisie dans la salle des professeurs, renferme une substance toxique.","Témoin : Le professeur de chimie dit avoir laissé la thermos de Bell dans le laboratoire à 18 h 00.","Déclaration de Bell : Il a repris sa thermos au laboratoire vers 21 h et en a bu vers 21 h 15.","Journal d'accès : Le badge n° 0457 déverrouille la porte du laboratoire le 18 novembre à 20 h 40.","Rapport de police : Aucune trace d'effraction sur les portes du lycée."],"vice":[2,6],"expl":"Le badge n° 0457, celui de Walter, est désactivé depuis le 12 novembre. Il ne peut donc pas avoir ouvert la porte du laboratoire le 18 à 20 h 40.","indice":"Recoupez le numéro du badge et les dates."}],"apash":[{"titre":"Le plan livré à Marseille","intro":"Apash est accusé d'avoir livré à un rival le plan de lancement de l'agence. L'accusation le place à Marseille mardi après-midi.","pieces":["Rapport de police : le plan de lancement a été copié mardi sur un disque dur, au siège de l'agence, à Paris.","Témoin : « J'ai remis l'enveloppe à Apash à Marseille, mardi à 15 h, devant la gare Saint-Charles. »","Rapport de police : l'intermédiaire du rival a été interpellé mercredi avec une copie partielle du plan.","Caméra : mardi de 14 h à 17 h, Apash reste visible dans la salle de réunion du siège, à Paris."],"vice":[1,3],"expl":"Le témoin place Apash à Marseille mardi à 15 h, alors que la caméra le montre à Paris, sans interruption, de 14 h à 17 h. Il ne peut être aux deux endroits.","indice":"Comparez où se trouve Apash au même moment."},{"titre":"Le message de jeudi soir","intro":"Apash est accusé d'avoir averti un concurrent par message avant la signature d'un contrat. Le message serait parti de son téléphone.","pieces":["Contrat : la signature avec le client est fixée à vendredi 10 h ; le concurrent a fait une offre jeudi soir.","Témoin : la gérante affirme avoir vu Apash au bureau jeudi vers 20 h, penché sur le contrat.","Relevé téléphonique : un message d'alerte part du numéro d'Apash vers le concurrent, jeudi à 21 h 12.","Rapport de police : le concurrent confirme avoir reçu un message jeudi soir, sans pouvoir en produire le texte.","Atelier : le téléphone d'Apash, carte SIM comprise, déposé jeudi à 18 h, n'a pas été rallumé avant lundi."],"vice":[2,4],"expl":"Le message part du numéro d'Apash jeudi à 21 h 12, mais son téléphone et sa carte SIM sont à l'atelier depuis 18 h et restent éteints jusqu'à lundi.","indice":"Où se trouvait réellement le téléphone ?"},{"titre":"Les clés du dépôt","intro":"Apash est accusé d'avoir remis les clés du dépôt à un rival contre de l'argent. La remise aurait eu lieu chez un notaire.","pieces":["Serrurier : les clés du dépôt ont été dupliquées le vendredi 7 mars, à 16 h, sur présentation d'un justificatif.","Rival : déclare avoir reçu les clés des mains d'Apash à l'étude de Me Gaillard, le dimanche 9 mars, vers 10 h.","Banque : retrait de 3 000 € en espèces par le rival le samedi 8 mars.","Dépôt : une porte du dépôt est constatée ouverte le lundi 10 mars à 8 h, sans trace d'effraction.","Apash : reconnaît connaître le rival depuis des années, mais nie lui avoir remis quoi que ce soit.","Étude de Me Gaillard : fermée tous les week-ends, sans aucune réception, même sur rendez-vous."],"vice":[1,5],"expl":"Le rival situe la remise à l'étude un dimanche vers 10 h, or l'étude est fermée tous les week-ends, même sur rendez-vous. La scène décrite n'a pas pu s'y dérouler.","indice":"Une étude reçoit-elle le dimanche ?"},{"titre":"La copie des archives","intro":"Apash est accusé d'avoir copié les archives du cabinet pour les remettre à un rival, un mercredi soir. Un journal du serveur est produit.","pieces":["Badge : Apash entre au cabinet à 19 h 50 et en sort à 22 h 30, le mercredi concerné.","Gardien : « Apash est parti avant moi ; j'ai éteint les lumières à 22 h 40. »","Expert informatique : toute copie depuis le serveur du cabinet passe par le réseau, dont le débit maximal est de 1 Go par minute.","Inventaire : le disque externe retrouvé chez le rival contient 400 Go d'archives du cabinet.","Employeur : Apash disposait d'un accès légitime aux archives pour son travail courant.","Journal du serveur : copie de 400 Go depuis le serveur, lancée à 20 h 10 et terminée à 20 h 50, depuis le poste d'Apash.","Rival : reconnaît avoir reçu le disque, sans dire de qui il le tient.","Cabinet : les archives sont restées accessibles en lecture à 14 personnes toute la semaine."],"vice":[2,5],"expl":"À 1 Go par minute au maximum, copier 400 Go demande au moins 400 minutes, soit plus de six heures. Le journal prétend que la copie a duré 40 minutes.","indice":"Faites le calcul : combien de temps faut-il pour tout copier ?"}],"sakho":[{"titre":"Le local de Rouen","intro":"Sakho est accusé d'avoir fait expulser de force une association de son local, à Rouen. Il aurait donné l'ordre sur place, samedi matin.","pieces":["Plainte : l'association dit avoir été expulsée de son local, à Rouen, samedi à 9 h, sur ordre de Sakho.","Mairie de Rouen : un arrêté de fermeture du local, daté du jeudi précédent, n'a jamais été notifié à l'association.","Gardien : « J'ai entendu Sakho donner l'ordre de fermeture devant le local, à Rouen, samedi vers 9 h. »","Hôpital de Lille : Sakho a été admis samedi à 8 h 15 pour des examens et n'est sorti qu'à midi."],"vice":[2,3],"expl":"Le gardien situe Sakho devant le local, à Rouen, samedi vers 9 h, alors que l'hôpital de Lille le garde en examens de 8 h 15 à midi.","indice":"Regardez où est Sakho samedi à 9 h."},{"titre":"Le badge dans le coffre","intro":"Sakho est accusé d'avoir confisqué le badge de Mme Rey pour l'écarter du travail. La confiscation date de mercredi, à 9 h.","pieces":["Mme Rey : affirme avoir été empêchée de travailler le reste de la journée du mercredi.","Procès-verbal : Mme Rey a remis son badge à Sakho mercredi à 9 h ; Sakho l'a aussitôt rangé dans le coffre du service.","Mangane : atteste que le coffre était fermé à clé mercredi vers 14 h.","Coffre du service : seuls Sakho et Mangane en détiennent la clé ; chaque ouverture est consignée sur un registre papier.","Registre du coffre : mercredi, une seule ouverture, à 8 h 45 (Sakho) ; coffre fermé ensuite jusqu'au jeudi 8 h."],"vice":[1,4],"expl":"Le badge est censé avoir été rangé dans le coffre mercredi à 9 h, mais le registre n'y note qu'une ouverture à 8 h 45, avant la remise du badge, puis plus rien jusqu'au lendemain.","indice":"Le coffre a-t-il pu s'ouvrir après 9 h ?"},{"titre":"Le diagnostic anticipé","intro":"Sakho est accusé d'avoir utilisé l'état de santé de Mme Ba pour lui faire accepter un poste moins bien payé. Un courriel est produit.","pieces":["RH : le poste d'accueil a été ouvert à la mutation interne le 1er juin.","Mme Ba : a refusé le poste d'accueil le 12 juin, en disant ne pas comprendre l'offre.","Courriel : le 3 juin, Sakho écrit à Mme Ba : « Compte tenu de votre diagnostic, je vous propose le poste d'accueil. »","RH : Sakho avait compétence pour proposer des mutations internes dans son service.","Médecin : le diagnostic de Mme Ba a été posé lors de la consultation du 10 juin ; aucun examen antérieur.","Mangane : atteste avoir relu la proposition écrite de Sakho avant son envoi, sans y changer un mot."],"vice":[2,4],"expl":"Le courriel du 3 juin évoque un diagnostic qui n'a été posé que le 10 juin, sans examen antérieur. Sakho n'a pas pu s'y référer à cette date.","indice":"Qui pouvait connaître le diagnostic, et à quelle date ?"},{"titre":"L'ordre de service","intro":"Sakho est accusé d'avoir imposé à Mangane un week-end de travail par ordre écrit, sous menace de sanction. L'ordre n° 58 est daté du 3 mars.","pieces":["Ordre de service n° 58 : signé de Sakho et daté du 3 mars, il impose à Mangane le week-end des 8 et 9 mars.","Mangane : dit avoir été menacé d'un avertissement s'il refusait de travailler le week-end.","Directeur : Sakho n'a pas le droit d'imposer le travail du week-end sans accord écrit de la direction.","Agenda : Sakho tient la réunion hebdomadaire de son service chaque lundi à 9 h.","Registre des formulaires : les ordres de service n° 51 à 60 ont été imprimés et distribués du 10 au 14 mars.","Paie : aucune heure supplémentaire n'a été versée à Mangane en mars.","Directeur : la procédure d'ordre de service existe depuis deux ans dans le service.","Mangane : travaille sous les ordres directs de Sakho depuis janvier."],"vice":[0,4],"expl":"L'ordre n° 58 porte la date du 3 mars, mais les ordres n° 51 à 60 n'ont été imprimés et distribués que du 10 au 14 mars. Il a donc été daté après coup.","indice":"Rapprochez la date de l'ordre de son numéro."}],"wilson":[{"titre":"Le testament de Nantes","intro":"Wilson est accusé d'avoir poussé M. Arnaud à modifier son testament en sa faveur. L'accusation le situe chez M. Arnaud, à Nantes, dimanche.","pieces":["Voisine : « J'ai vu Wilson entrer chez M. Arnaud, à Nantes, dimanche à 15 h, et y rester deux heures. »","Notaire : M. Arnaud a signé un nouveau testament au bénéfice de Wilson le lundi suivant.","Médecin : M. Arnaud jouissait de toutes ses facultés lors de la signature du testament.","Programme : Wilson est intervenu à la conférence de Genève dimanche de 14 h à 16 h, devant une salle comble."],"vice":[0,3],"expl":"La voisine voit Wilson à Nantes de 15 h à 17 h dimanche, alors qu'il parle à une conférence de Genève de 14 h à 16 h le même jour.","indice":"Où est Wilson dimanche à 15 h ?"},{"titre":"La berline grise","intro":"Wilson est accusé d'avoir fait déposer un faux formulaire de remboursement à la mutuelle. Un employé décrit la voiture du déposant.","pieces":["Mutuelle : le faux formulaire réclame 1 850 € au nom d'un assuré inexistant, déposé le 8 avril.","Banque : le remboursement est viré sur un compte ouvert le 2 avril au nom d'un tiers.","Employé du guichet : le 8 avril vers 11 h, le déposant a quitté le parking dans la berline grise EK-418-LP.","Carte grise : la berline grise EK-418-LP appartient à Wilson depuis trois ans.","Garage Perrin : la berline EK-418-LP est en atelier, moteur déposé, du 3 au 14 avril, sans sortie."],"vice":[2,4],"expl":"Le déposant serait reparti le 8 avril dans la berline EK-418-LP, mais celle-ci est immobilisée au garage, moteur déposé, du 3 au 14 avril.","indice":"Cette voiture pouvait-elle rouler le 8 avril ?"},{"titre":"Le vote du jeudi","intro":"Wilson est accusé d'avoir fait basculer un vote du comité en influençant Mme Lamy. La motion a été adoptée de justesse jeudi.","pieces":["Statuts : les motions sont adoptées à la majorité simple des voix exprimées ; chaque membre dispose d'une seule voix.","Wilson : admet avoir parlé à Mme Lamy mercredi soir, mais nie toute pression.","Procès-verbal : motion adoptée jeudi par 5 voix pour et 4 contre, sans abstention ni vote blanc.","Mme Lamy : reconnaît avoir changé d'avis après un entretien avec Wilson mercredi soir.","Secrétaire : la séance a duré de 16 h à 17 h 15 ; le vote s'est fait à main levée.","Feuille de présence : les seuls présents au vote de jeudi étaient les huit membres du comité ; aucune procuration."],"vice":[2,5],"expl":"Le procès-verbal compte 5 + 4 = 9 voix, alors que huit personnes seulement étaient présentes, sans procuration, chacune ne disposant que d'une voix.","indice":"Additionnez les voix et comparez aux présents."},{"titre":"Le tableau de la semaine 24","intro":"Wilson est accusé d'avoir transmis à un journaliste des chiffres d'admissions truqués pour alarmer l'opinion. L'article est paru le 14 juin.","pieces":["Article : publié le 14 juin dans Le Courrier du Port, il annonce une forte hausse des admissions, d'après des sources internes.","Direction : seuls Wilson et deux analystes ont accès au tableau des admissions avant sa publication.","Statisticien : le tableau remis au journaliste ne porte aucune signature ni nom d'auteur.","Journaliste : « Wilson m'a remis le tableau en main propre le 12 juin ; il couvrait les admissions de la semaine 24. »","Wilson : reconnaît avoir rencontré le journaliste le 12 juin, au café de la gare, pour parler du budget.","Rédaction : l'article a été relu par le rédacteur en chef le 13 juin au soir.","Direction : les chiffres officiels de la semaine 23 ont été publiés le 9 juin, avec une hausse de 12 %.","Admissions : les chiffres de la semaine 24 (du 15 au 21 juin) n'ont été clôturés et saisis que le 22 juin."],"vice":[3,7],"expl":"Le journaliste dit avoir reçu le 12 juin un tableau couvrant la semaine 24, or cette semaine court du 15 au 21 juin et ses chiffres n'ont été saisis que le 22. Le tableau ne pouvait pas exister.","indice":"Quelle période couvre le tableau, et quand a-t-elle eu lieu ?"}],"ebony":[{"titre":"Deux endroits, une heure","intro":"Ebony est accusée d'avoir fait le guet lors du cambriolage de l'entrepôt Barlow, à Saint-Aubin. Elle affirme n'avoir rien à voir avec cette affaire.","pieces":["Rapport de police : cambriolage de l'entrepôt Barlow, à Saint-Aubin, vendredi vers 22 h ; un guetteur est resté dehors.","Témoin : le gardien de l'entrepôt dit que les deux cambrioleurs sont repartis avant 22 h 15.","Reçu : Ebony règle en personne l'addition du restaurant Le Delta, à Port-Neuf (60 km), vendredi à 22 h 05.","Caméra : Ebony identifiée devant l'entrepôt Barlow, à Saint-Aubin, vendredi à 22 h 05."],"vice":[2,3],"expl":"Ebony ne peut pas régler l'addition à Port-Neuf et apparaître devant l'entrepôt de Saint-Aubin, à 60 km, à la même minute (22 h 05).","indice":"Regardez l'heure exacte et la distance entre les deux lieux."},{"titre":"La camionnette bleue","intro":"Ebony est accusée d'avoir prêté sa camionnette pour la fuite après le vol de la bijouterie Calder.","pieces":["Rapport de police : la bijouterie Calder a été vidée dimanche vers 7 h 30 ; fuite à bord d'une camionnette bleue.","Facture : le garage Morel garde la camionnette bleue d'Ebony en réparation du jeudi au lundi inclus.","Témoin : le bijoutier a vu deux hommes cagoulés ; il ne décrit leur véhicule que par sa couleur.","Caméra : une camionnette bleue immatriculée au nom d'Ebony franchit le péage de Valmy dimanche à 7 h 40.","Relevé téléphonique : Ebony a appelé l'un des suspects samedi, pendant trois minutes."],"vice":[1,3],"expl":"La camionnette d'Ebony ne peut pas passer au péage dimanche : elle est immobilisée au garage Morel du jeudi au lundi. Les deux pièces placent le même véhicule en deux endroits.","indice":"Suivez la camionnette : où est-elle censée se trouver dimanche ?"},{"titre":"La réunion de police","intro":"Ebony est accusée d'avoir averti un complice d'une perquisition grâce à une fuite venue de la réunion de police du jour.","pieces":["Témoin : l'agent Lemaire dit avoir croisé Ebony au café à 16 h, sans lui parler de l'affaire.","Procès-verbal : la perquisition de l'entrepôt Orsay est décidée en réunion à huis clos, close à 15 h 20.","Rapport de police : perquisition menée à 21 h ; l'entrepôt était vide, hormis quelques caisses.","Caméra : un camion chargé quitte l'entrepôt Orsay à 15 h 30.","Témoin : Dorian affirme avoir quitté l'entrepôt avant 16 h, sur un simple message.","Relevé téléphonique : Ebony envoie à Dorian à 14 h 50 : « Vide l'entrepôt, la police passe ce soir. »"],"vice":[1,5],"expl":"Le message d'Ebony est parti à 14 h 50, avant que la perquisition soit décidée (15 h 20) : elle n'a pas pu l'apprendre par cette réunion.","indice":"Comparez ce qu'Ebony savait avec l'heure à laquelle la décision a été prise."},{"titre":"La navette de l'île d'Orme","intro":"Ebony est accusée d'avoir servi d'intermédiaire lors d'une remise de faux papiers sur l'île d'Orme, mercredi soir.","pieces":["Rapport de police : des faux papiers ont été remis mercredi à 21 h au phare de l'île d'Orme ; Ebony aurait servi d'intermédiaire.","Caméra : Ebony sort de son immeuble, à Port-Lys, mercredi à 16 h 50.","Témoin : le cafetier de l'île d'Orme jure avoir servi Ebony mercredi à 19 h 45.","Relevé bancaire : retrait de 60 € par Ebony à un distributeur de Port-Lys, mercredi à 17 h 30.","Registre du port : mercredi, seule traversée Port-Lys → île d'Orme : départ 18 h, durée 2 h 30, aucun bateau privé.","Témoin : le gardien du phare a reçu les papiers à 21 h, des mains d'une femme.","Rapport de police : la dernière navette retour quitte l'île à 23 h ; Ebony est rentrée à Port-Lys à 1 h 30.","Témoin : une voisine d'Ebony l'a vue rentrer chez elle jeudi vers 2 h."],"vice":[2,4],"expl":"Le seul bateau part à 18 h et met 2 h 30 : il arrive à 20 h 30. Le cafetier ne peut donc pas avoir servi Ebony sur l'île à 19 h 45.","indice":"Calculez l'heure d'arrivée de la seule navette."}],"franklin":[{"titre":"Une cellule, un parc","intro":"Franklin est accusé d'avoir vendu de la drogue au parc Lindell mardi soir. L'accusation s'appuie sur la déclaration d'un agent.","pieces":["Rapport de police : une vente de drogue a eu lieu au parc Lindell, mardi soir ; 200 g saisis sur l'acheteur.","Registre du poste de Westgate : Franklin est en cellule mardi de 19 h à 22 h, pour une amende impayée.","Témoin : l'agent Harlan jure avoir reconnu Franklin vendant au parc Lindell, mardi à 20 h.","Rapport de laboratoire : la poudre saisie est de la cocaïne, pure à 60 %."],"vice":[1,2],"expl":"Franklin ne peut pas être en cellule à Westgate de 19 h à 22 h et vendre au parc Lindell à 20 h. L'identification de l'agent Harlan est incompatible avec le registre.","indice":"Où se trouvait Franklin à 20 h ?"},{"titre":"La cargaison de la Cadillac","intro":"Franklin est accusé de trafic après la saisie d'une cargaison dans une voiture qu'il avait louée. La défense examine les pièces de la saisie.","pieces":["Rapport de police : 12 briques de cocaïne saisies lundi dans le coffre de la Cadillac verte, devant l'entrepôt Dunmore.","Contrat : la Cadillac verte a été louée par Franklin du vendredi au mardi, auprès de l'agence Starlight.","Témoin : le gardien de l'entrepôt Dunmore dit que la Cadillac verte était garée là depuis 16 h, lundi.","Procès-verbal de scellés : le scellé de la saisie Dunmore contient 9 briques ; aucune perte, aucun ajout.","Rapport de laboratoire : un échantillon prélevé sur le scellé est positif à la cocaïne."],"vice":[0,3],"expl":"Le rapport de saisie compte 12 briques, mais le scellé déposé n'en contient que 9, sans perte déclarée. Les deux chiffres ne peuvent pas décrire la même saisie.","indice":"Comptez ce qui a été saisi, puis ce qui a été déposé."},{"titre":"Les clés du garage","intro":"Franklin est accusé d'avoir stocké 40 kg de cocaïne dans le garage Dunmore avant la saisie de jeudi 15.","pieces":["Témoin : M. Pell, vendeur, dit avoir fermé le garage à clé mardi 13 à 18 h, gardant l'unique jeu de clés jusqu'à l'acte.","Rapport de police : 40 kg de cocaïne saisis dans le garage Dunmore, jeudi 15 à l'aube.","Registre de l'agence : Franklin signe la promesse de vente mardi 13 à 15 h ; l'acte définitif est prévu mercredi 14.","Rapport de laboratoire : la cocaïne saisie provient d'un seul et même lot.","Relevé téléphonique : Franklin appelle l'agence immobilière mercredi 14 à 9 h 05.","Témoin : un voisin a vu Franklin décharger des caisses à l'intérieur du garage Dunmore, mardi 13 vers 23 h."],"vice":[0,5],"expl":"Le vendeur avait fermé le garage mardi à 18 h et gardait seul les clés jusqu'à l'acte. Franklin n'a donc pas pu décharger des caisses à l'intérieur à 23 h.","indice":"Qui avait les clés mardi soir ?"},{"titre":"Le bordereau Hadley","intro":"Franklin est accusé d'avoir réceptionné 20 kg de cocaïne à l'entrepôt Hadley le 8 mars. Un bordereau de livraison signé est la pièce maîtresse.","pieces":["Rapport de police : 20 kg de cocaïne livrés à l'entrepôt Hadley le 8 mars ; un bordereau de livraison signé est saisi.","Registre de l'hôpital Saint-Luc : Franklin admis le 2 mars à 11 h, sorti le même jour à 15 h.","Caméra : Franklin pénètre dans l'entrepôt Hadley le 8 mars à 14 h 40.","Expertise : le bordereau est signé de la main gauche ; l'écriture est celle de Franklin.","Témoin : le chauffeur-livreur a remis le bordereau à un homme en costume sombre, dont il n'a pas vu le visage.","Tampon : le bordereau porte le cachet de l'entrepôt Hadley, daté du 8 mars à 14 h 50.","Dossier médical : fracture de l'avant-bras gauche de Franklin ; main et poignet gauches immobilisés dans un plâtre du 2 au 20 mars.","Relevé téléphonique : l'entrepôt Hadley a reçu un appel du numéro de Franklin le 7 mars."],"vice":[3,6],"expl":"La main gauche de Franklin est immobilisée dans un plâtre du 2 au 20 mars, ce qui exclut une signature de cette main le 8 mars. L'expertise contredit le dossier médical.","indice":"Regardez quel bras est immobilisé et quelle main a signé."}],"nahwajin":[{"titre":"Un vol à 18 h 55","intro":"Mme Na Hwa-jin est accusée d'avoir giflé M. Seo dans un parking de Séoul, vendredi soir. Elle dit être en voyage ce soir-là.","pieces":["Rapport de police : plainte de M. Seo pour une gifle reçue dans un parking de Séoul, vendredi vers 19 h.","Liste d'embarquement : Mme Na Hwa-jin est à bord du vol Séoul-Gimpo → Busan, décollage vendredi à 18 h 55.","Certificat médical : M. Seo présente une légère rougeur à la joue, sans gravité.","Témoin : M. Seo désigne Mme Na comme l'auteure et la situe dans le parking à 19 h."],"vice":[1,3],"expl":"À 19 h, Mme Na est dans un avion qui a décollé à 18 h 55 : elle ne peut pas se trouver dans un parking de Séoul au même moment.","indice":"Où est Mme Na à 19 h, selon chaque pièce ?"},{"titre":"L'escalier de service","intro":"Mme Na Hwa-jin est accusée d'avoir bousculé M. Seo dans l'escalier de service de l'hôtel Dalbit, jeudi soir.","pieces":["Rapport de police : M. Seo, bousculé dans l'escalier de service de l'hôtel Dalbit jeudi soir, a perdu ses lunettes.","Fiche d'identité : Mme Na Hwa-jin mesure 1,58 m et chausse du 37.","Témoin : M. Seo désigne Mme Na comme l'auteure de la bousculade.","Caméra : Mme Na entre à l'hôtel Dalbit jeudi à 21 h 40.","Expertise : l'unique agresseur a écrasé les lunettes tombées ; semelle de pointure 44 relevée sur la monture."],"vice":[1,4],"expl":"L'expertise relève la trace d'une semelle de pointure 44, alors que Mme Na chausse du 37. Il n'est pas cohérent qu'elle soit l'auteure de cette trace.","indice":"Regardez les mesures et les traces laissées."},{"titre":"Quarante-cinq minutes de cours","intro":"Mme Na Hwa-jin est accusée d'avoir giflé M. Seo pendant un cours du soir au club Taeyang, jeudi.","pieces":["Rapport de police : plainte de M. Seo pour une gifle reçue au club Taeyang, lors de son cours du soir de jeudi.","Caméra : Mme Na entre au club Taeyang jeudi à 18 h 20.","Registre des urgences : M. Seo est admis à l'hôpital Namsan jeudi à 19 h 05.","Témoin : la coach dit avoir vu Mme Na et M. Seo discuter dans le couloir, sans élever la voix.","Certificat médical : légère rougeur à la joue, constatée aux urgences, sans lésion.","Témoin : M. Seo situe la gifle 45 minutes après le début du cours de 18 h 30."],"vice":[2,5],"expl":"Le cours commence à 18 h 30 : 45 minutes plus tard, il est 19 h 15. Or M. Seo est déjà admis aux urgences à 19 h 05, donc la gifle ne peut pas avoir eu lieu à ce moment.","indice":"Faites un petit calcul avec l'heure de début du cours."},{"titre":"La vidéo du restaurant Maru","intro":"Mme Na Hwa-jin est accusée d'avoir frappé M. Yoon, serveur du restaurant Maru, le 3 mars au soir. Une vidéo est versée au dossier.","pieces":["Vidéo : séquence horodatée du 3 mars, 20 h 14 ; on y voit Mme Na lever le bras vers M. Yoon, en salle du Maru.","Rapport de police : le 3 mars au soir, M. Yoon déclare avoir été frappé au visage par Mme Na.","Reçu : Mme Na règle une addition au Maru le 3 mars à 20 h 31.","Témoin : la cuisinière du Maru a entendu une dispute vers 20 h, sans rien voir.","Certificat médical : léger hématome à la pommette de M. Yoon, constaté le 4 mars.","Rapport de police : la vidéo a été remise aux enquêteurs par le gérant le 12 mars.","Contrat : M. Yoon est serveur au Maru depuis le 15 février.","Facture : le système de vidéosurveillance du Maru, seul dispositif de l'établissement, a été posé le 10 mars."],"vice":[0,7],"expl":"La vidéo est datée du 3 mars, mais le seul système de vidéosurveillance du Maru n'a été posé que le 10 mars : la séquence ne peut pas venir de ce lieu à cette date.","indice":"Une image peut-elle exister avant la caméra ?"}]};
+var enqCur = null;
+
+function enqGet(id, lvl) { return (ENQ[id] && ENQ[id][lvl]) || null; }
+
+function enqShuffle(d) {
+  var n = d.pieces.length, ord = [], i, j, t, pos = [], out = { titre: d.titre, intro: d.intro, expl: d.expl, indice: d.indice, pieces: [], vice: [0, 0] };
+  for (i = 0; i < n; i++) ord.push(i);
+  for (i = n - 1; i > 0; i--) { j = Math.floor(Math.random() * (i + 1)); t = ord[i]; ord[i] = ord[j]; ord[j] = t; }
+  for (i = 0; i < n; i++) { out.pieces.push(d.pieces[ord[i]]); pos[ord[i]] = i; }
+  out.vice = [pos[d.vice[0]], pos[d.vice[1]]].sort(function(x, y) { return x - y; });
+  return out;
+}
+
+function startEnquete(id) {
+  var cl = CLIENTS.filter(function(c){ return c.id === id; })[0];
+  if (!cl) return;
+  me.clientId = cl.id; me.clientName = cl.name;
+  if (!me.prog) me.prog = {};
+  saveSession();
+  var lvl = enqProg(id);
+  if (lvl >= ENQ_LEVELS) { enqShowDone(cl); go('enquete'); return; }
+  var d = enqGet(id, lvl);
+  if (!d) { go('home'); return; }
+  d = enqShuffle(d);
+  enqCur = { cl: cl, lvl: lvl, d: d, sel: [], errs: 0, hint: false, over: false };
+  var res = document.getElementById('enq-res'); if (res) res.style.display = 'none';
+  document.getElementById('enq-client').textContent = cl.name + ' · ' + cl.serie;
+  document.getElementById('enq-av').innerHTML = avatarImg(cl.id, 52, 'border:2px solid #14141F;');
+  document.getElementById('enq-title').textContent = d.titre;
+  document.getElementById('enq-lvl').textContent = 'Niveau ' + (lvl + 1) + ' sur ' + ENQ_LEVELS;
+  document.getElementById('enq-xp').style.width = Math.round(lvl / ENQ_LEVELS * 100 + 6) + '%';
+  document.getElementById('enq-intro').innerHTML = '<b style="color:#B3202F;">Accusé de ' + vdEsc(String(cl.charge || '').toLowerCase()) + '.</b> ' + vdEsc(d.intro);
+  var hb = document.getElementById('enq-hint'); hb.style.display = 'none'; hb.textContent = '';
+  document.getElementById('enq-msg').textContent = '';
+  enqPaintPieces(); enqPaintBtn(); enqPaintStars();
+  go('enquete');
+  var sc = document.getElementById('enq-scroll'); if (sc) sc.scrollTop = 0;
+}
+
+function enqStarCount() {
+  if (!enqCur) return 3;
+  return enqCur.errs === 0 && !enqCur.hint ? 3 : (enqCur.errs <= 2 ? 2 : 1);
+}
+
+function enqPaintStars() {
+  var n = enqStarCount(), s = '', i;
+  for (i = 0; i < 3; i++) s += '<span style="color:' + (i < n ? '#C2410C' : '#C9C9D6') + ';">★</span>';
+  document.getElementById('enq-stars').innerHTML = s;
+}
+
+function enqPaintPieces() {
+  var box = document.getElementById('enq-pieces');
+  var h = '';
+  enqCur.d.pieces.forEach(function(p, i) {
+    var on = enqCur.sel.indexOf(i) > -1;
+    h += '<div id="enq-p' + i + '" class="gcard' + (on ? ' on' : '') + '" onclick="toggleEnq(' + i + ')">'
+      + '<div class="gnum">' + (i + 1) + '</div>'
+      + '<div class="gtx">' + vdEsc(p) + '</div>'
+      + '<img src="' + IMGS['i-' + pieceIcon(p)] + '" width="24" height="24" alt="" style="flex:0 0 auto;margin-top:2px;"></div>';
+  });
+  box.innerHTML = h;
+}
+
+function enqPaintBtn() {
+  var b = document.getElementById('enq-go');
+  var ok = enqCur && enqCur.sel.length === 2 && !enqCur.over;
+  b.className = 'gbtn ' + (ok ? 'or' : 'off');
+  b.style.pointerEvents = ok ? 'auto' : 'none';
+  b.textContent = ok ? 'Soulever le vice !' : 'Choisis 2 pièces';
+}
+
+function toggleEnq(i) {
+  if (!enqCur || enqCur.over) return;
+  var k = enqCur.sel.indexOf(i);
+  if (k > -1) enqCur.sel.splice(k, 1);
+  else { if (enqCur.sel.length >= 2) enqCur.sel.shift(); enqCur.sel.push(i); }
+  document.getElementById('enq-msg').textContent = '';
+  enqPaintPieces(); enqPaintBtn();
+}
+
+function enqHint() {
+  if (!enqCur || enqCur.over) return;
+  var e = document.getElementById('enq-hint');
+  e.style.display = 'block';
+  e.textContent = '💡 ' + enqCur.d.indice;
+  enqCur.hint = true;
+  enqPaintStars();
+}
+
+function submitEnq() {
+  if (!enqCur || enqCur.sel.length !== 2 || enqCur.over) return;
+  var v = enqCur.d.vice, s = enqCur.sel.slice().sort(function(a, b) { return a - b; });
+  if (s[0] === v[0] && s[1] === v[1]) { enqSolved(); return; }
+  enqCur.errs++;
+  document.getElementById('enq-msg').textContent = 'Raté : ces deux pièces ne se contredisent pas. Regarde encore !';
+  enqCur.sel = [];
+  enqPaintPieces(); enqPaintBtn(); enqPaintStars();
+  if (enqCur.errs >= 2 && !enqCur.hint) enqHint();
+  try { if (navigator.vibrate) navigator.vibrate(60); } catch(e) {}
+}
+
+function confetti(n) {
+  try { if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return; } catch(e) {}
+  var layer = document.getElementById('cf-layer');
+  if (!layer) {
+    layer = document.createElement('div');
+    layer.id = 'cf-layer';
+    layer.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;overflow:hidden;pointer-events:none;z-index:99999;';
+    document.body.appendChild(layer);
+  }
+  var cols = ['#C2410C', '#6D28D9', '#15803D', '#D6246E', '#1B4A8C', '#E0A100'];
+  var W = window.innerWidth || 390, H = window.innerHeight || 800, i;
+  for (i = 0; i < n; i++) {
+    (function() {
+      var p = document.createElement('div');
+      var w = 7 + Math.random() * 7, hh = 10 + Math.random() * 8;
+      var x0 = Math.random() * W, dx = (Math.random() - 0.5) * 160, dur = 1.6 + Math.random() * 1.2;
+      p.style.cssText = 'position:absolute;left:' + x0 + 'px;top:-24px;width:' + w + 'px;height:' + hh + 'px;border-radius:2px;background:' + cols[Math.floor(Math.random() * cols.length)] + ';opacity:1;transition:transform ' + dur + 's cubic-bezier(.2,.6,.4,1),opacity .4s ease ' + (dur - 0.4) + 's;';
+      layer.appendChild(p);
+      setTimeout(function() {
+        p.style.transform = 'translate(' + dx + 'px,' + (H + 40) + 'px) rotate(' + Math.round(Math.random() * 900 - 450) + 'deg)';
+        p.style.opacity = '0';
+      }, 20 + Math.random() * 250);
+      setTimeout(function() { if (p.parentNode) p.parentNode.removeChild(p); }, (dur + 0.9) * 1000);
+    })();
+  }
+}
+
+function profAchDone() {
+  var o = {};
+  profAchievements().forEach(function(a) { o[a.t] = a.v >= a.m; });
+  return o;
+}
+
+function enqSolved() {
+  enqCur.over = true;
+  var achBefore = profAchDone();
+  var stars = enqStarCount();
+  var id = enqCur.cl.id, lvl = enqCur.lvl;
+  if (!me.prog) me.prog = {};
+  if ((me.prog[id] || 0) <= lvl) me.prog[id] = lvl + 1;
+  me.wins = (me.wins || 0) + 1;
+  me.duels = (me.duels || 0) + 1;
+  if (enqCur.errs === 0) { me.streak = (me.streak || 0) + 1; if (me.streak > (me.bestStreak || 0)) me.bestStreak = me.streak; }
+  else { me.streak = 0; }
+  saveSession();
+  if (window.db && me.email) { try { window.db.ref('users/' + myUid + '/prog').set(me.prog); } catch(e) {} }
+  var last = me.prog[id] >= ENQ_LEVELS;
+  var achAfter = profAchDone(), newAch = [];
+  Object.keys(achAfter).forEach(function(k) { if (achAfter[k] && !achBefore[k]) newAch.push(k); });
+  var cheer = last ? 'Félicitations !' : (stars === 3 ? 'Parfait !' : (stars === 2 ? 'Bien joué !' : 'Bravo !'));
+  var sub = last ? vdEsc(enqCur.cl.name) + ' est acquitté. Quel parcours !' : (lvl === 0 ? 'Premier vice trouvé, ça commence fort.' : 'Tu passes au niveau ' + (lvl + 2) + '.');
+  var achHtml = '';
+  newAch.forEach(function(k) {
+    achHtml += '<div style="display:flex;align-items:center;gap:10px;text-align:left;margin-bottom:10px;padding:12px 14px;background:#FFF1E6;border:2px solid #14141F;box-shadow:0 4px 0 #14141F;border-radius:16px;"><span style="font-size:26px;">🏆</span><div><div style="font-size:12px;font-weight:900;letter-spacing:2px;color:#C2410C;">SUCCÈS DÉBLOQUÉ</div><div style="font-size:16px;font-weight:900;color:#14141F;">' + vdEsc(k) + '</div></div></div>';
+  });
+  confetti(last || newAch.length ? 150 : 70);
+  try { if (navigator.vibrate) navigator.vibrate(last ? [60, 40, 60, 40, 120] : 40); } catch(e) {}
+  var st = '';
+  for (i = 0; i < 3; i++) st += '<span style="font-size:44px;color:' + (i < stars ? '#C2410C' : '#C9C9D6') + ';">★</span>';
+  var v = enqCur.d.vice;
+  var res = document.getElementById('enq-res');
+  res.innerHTML = '<div style="max-width:380px;margin:auto;width:100%;padding:28px 20px;text-align:center;">'
+    + avatarImg(enqCur.cl.id, 72, 'margin:0 auto 10px;border:2px solid #14141F;')
+    + '<div style="font-size:34px;font-weight:900;color:#C2410C;line-height:1.1;">' + cheer + '</div>'
+    + '<div style="font-size:15px;font-weight:700;color:#14141F;margin:4px 0 6px;">' + sub + '</div>'
+    + '<div style="font-size:13px;font-weight:900;letter-spacing:3px;color:#15803D;">VICE DE PROCÉDURE TROUVÉ</div>'
+    + '<div style="margin:6px 0 2px;">' + st + '</div>'
+    + '<div style="font-size:24px;font-weight:900;color:#14141F;line-height:1.15;margin-bottom:14px;">Pièces ' + (v[0] + 1) + ' et ' + (v[1] + 1) + '</div>'
+    + '<div style="text-align:left;font-size:14.5px;line-height:1.5;font-weight:600;color:#14141F;background:#FFFFFF;border:2px solid #14141F;box-shadow:0 4px 0 #14141F;border-radius:16px;padding:14px 16px;margin-bottom:18px;">' + vdEsc(enqCur.d.expl) + '</div>'
+    + achHtml
+    + '<div style="font-size:13px;font-weight:800;color:#3A3A4A;margin:6px 0 18px;">' + (last ? '' : 'Prochain dossier : un cran plus difficile.') + '</div>'
+    + '<button class="gbtn or" onclick="enqNext()">' + (last ? 'Choisir un autre client' : 'Dossier suivant') + '</button>'
+    + '<button class="gbtn wh" style="margin-top:12px;min-height:48px;" onclick="enqHome()">Accueil</button>'
+    + '</div>';
+  res.style.display = 'flex';
+}
+
+function enqNext() {
+  var id = enqCur.cl.id;
+  if (enqProg(id) >= ENQ_LEVELS) { buildClientSelect(); go('client-select'); return; }
+  startEnquete(id);
+}
+
+function enqHome() { buildHome(); go('home'); }
+
+function enqShowDone(cl) {
+  enqCur = { cl: cl, over: true, sel: [], errs: 0, d: { pieces: [], vice: [0, 1] } };
+  var res = document.getElementById('enq-res');
+  res.innerHTML = '<div style="max-width:380px;margin:auto;width:100%;padding:28px 20px;text-align:center;">'
+    + avatarImg(cl.id, 88, 'margin:0 auto 12px;border:2px solid #14141F;')
+    + '<div style="font-size:13px;font-weight:900;letter-spacing:3px;color:#15803D;">AFFAIRE CLASSÉE</div>'
+    + '<div style="font-size:26px;font-weight:900;color:#14141F;line-height:1.15;margin:10px 0;">' + vdEsc(cl.name) + ' est acquitté</div>'
+    + '<div style="font-size:15px;font-weight:600;color:#3A3A4A;margin-bottom:22px;">Tu as trouvé les ' + ENQ_LEVELS + ' vices de procédure. Un autre client t\'attend.</div>'
+    + '<button class="gbtn or" onclick="buildClientSelect();go(\'client-select\');">Choisir un autre client</button>'
+    + '<button class="gbtn wh" style="margin-top:12px;min-height:48px;" onclick="enqHome()">Accueil</button></div>';
+  res.style.display = 'flex';
+}
+
+// ======================
+// FONCTION POUR DÉMARRER LE PREMIER DUEL
+// ======================
+function startFirstDuel() {
+  var randomCaseKey = caseKeys[Math.floor(Math.random() * caseKeys.length)];
+  curCase = randomCaseKey;
+  var c = CASES[randomCaseKey];
+  currentRoom = 'onboarding_' + Date.now().toString(36);
+  myRole = 'defense';
+  document.getElementById('dd-name').textContent = c.n;
+  document.getElementById('dd-dos').textContent = c.dos || c.q;
+  var _re = document.getElementById('dd-reproche'); if (_re) _re.textContent = c.re || c.q; var _pa = document.getElementById('dd-parties'); if (_pa) _pa.innerHTML = '<b>' + (c.acc || 'La partie plaignante') + '</b> <span style="color:#3A3A4A;font-weight:400;">accuse</span> <b>' + (c.def || '') + '</b>';
+  document.getElementById('dd-series-tag').textContent = c.t;
+  var cn = c.n.split(' vs ');
+  document.getElementById('dd-role').textContent = 'DÉFENSE — Vous défendez ' + cn[1];
+  document.getElementById('dd-role').style.color = '#15803D';
+  go('duel-dossier');
+  var tot = c.pt || 120, left = tot;
+  clearInterval(prepI);
+  uR('dd-ring', 1);
+  document.getElementById('dd-timer').textContent = fT(left);
+  prepI = setInterval(function() {
+    left--;
+    if (left <= 0) { clearInterval(prepI); goToSubmitOnboarding(); return; }
+    document.getElementById('dd-timer').textContent = fT(left);
+    uR('dd-ring', left / tot);
+  }, 1000);
+  setTimeout(function() {
+    document.getElementById('dw-av-acc').textContent = 'B';
+    document.getElementById('dw-av-acc').style.borderStyle = 'solid';
+    document.getElementById('dw-av-acc').style.borderColor = '#C01B2D';
+    document.getElementById('dw-av-acc').style.color = '#C01B2D';
+    document.getElementById('dw-name-acc').textContent = "Avocat du barreau";
+    document.getElementById('dw-status').textContent = 'Adversaire trouvé !';
+    setTimeout(function() {
+      if (window.db) {
+        window.db.ref('rooms/' + currentRoom + '/arguments/accusation').set({
+          text: c.ba || "Argument par défaut de l'accusation.", uid: 'bot', name: "Avocat du barreau", ts: Date.now()
+        });
+      }
+    }, 2000);
+  }, 5000);
+}
+
+function goToSubmitOnboarding() {
+  clearInterval(prepI);
+  var c = CASES[curCase];
+  document.getElementById('ds-arg').value = '';
+  document.getElementById('ds-count').textContent = '0 caractères';
+  var cn = c.n.split(' vs ');
+  document.getElementById('ds-role2').textContent = 'DÉFENSE — Vous défendez ' + cn[1];
+  document.getElementById('ds-role2').style.color = '#15803D';
+  document.getElementById('ds-case-name').textContent = c.n;
+  document.getElementById('ds-opp-status').style.display = 'none';
+  go('duel-submit');
+  renderArgPicker();
+  var tot = c.wt || 240, left = tot;
+  clearInterval(prepI);
+  uR('ds-ring', 1);
+  dsTick(99);
+  document.getElementById('ds-timer').textContent = fT(left);
+  prepI = setInterval(function() {
+    left--;
+    if (left <= 0) { clearInterval(prepI); submitOnboarding(); return; }
+    document.getElementById('ds-timer').textContent = fT(left);
+    dsTick(left);
+    uR('ds-ring', left / tot);
+  }, 1000);
+}
+
+function submitOnboarding() {
+  clearInterval(prepI);
+  var t = cleanMsg(document.getElementById('ds-arg').value.trim() || '(vide)');
+  me.duels = 1;
+  saveSession();
+  document.getElementById('dv-name').textContent = CASES[curCase].n;
+  document.getElementById('dv-def-arg').textContent = t;
+  document.getElementById('dv-def-name').textContent = me.name || 'Vous';
+  document.getElementById('dv-acc-arg').textContent = CASES[curCase].ba;
+  document.getElementById('dv-acc-name').textContent = "Avocat du barreau";
+  go('duel-vote');
+  updateDuelVoteActions();
+  listenVerdictGauge();
+  if(typeof showGuestBanner==='function') showGuestBanner();
+  if (window.db) {
+    window.db.ref('rooms/' + currentRoom + '/arguments/defense').set({ text: t, uid: myUid, name: me.name || '', ts: Date.now() });
+  }
+}
+
+function buildSeriesGrid() {
+  var g = document.getElementById('series-grid');
+  if (!g) return;
+  g.innerHTML = '';
+  allSeries.forEach(function(s) {
+    var c = document.createElement('div');
+    c.className = 'series-chip';
+    c.textContent = s;
+    c.onclick = function() { c.classList.toggle('sel'); };
+    g.appendChild(c);
+  });
+}
+
+function finishSeriesSelect() {
+  var sel = [];
+  document.querySelectorAll('.series-chip.sel').forEach(function(c) { sel.push(c.textContent); });
+  if (sel.length < 3) { alert('Choisissez au moins 3 séries'); return; }
+  me.favSeries = sel;
+  saveSession();
+  buildClientSelect();
+  go('client-select');
+}
+
+// ======================
+// CLIENT SELECT
+// ======================
+function mixHex(hex, t) {
+  var h = hex.replace('#', ''), o = '#', i, v;
+  for (i = 0; i < 3; i++) {
+    v = parseInt(h.substr(i * 2, 2), 16);
+    v = Math.round(v + (255 - v) * t);
+    o += (v < 16 ? '0' : '') + v.toString(16);
+  }
+  return o;
+}
+
+function buildClientSelect() {
+  var wrap = document.getElementById('client-cards');
+  if (!wrap) return;
+  wrap.innerHTML = '';
+  var fav = me.favSeries || [];
+  var sorted = CLIENTS.slice();
+  if (fav.length > 0) {
+    sorted.sort(function(a, b) {
+      var am = fav.indexOf(a.serie) > -1 ? 0 : 1;
+      var bm = fav.indexOf(b.serie) > -1 ? 0 : 1;
+      return am - bm;
+    });
+  }
+  sorted.forEach(function(cl) {
+    var card = document.createElement('div');
+    card.className = 'client-card';
+    card.style.borderColor = mixHex(cl.c2, 0.5);
+    card.id = 'clc-' + cl.id;
+    card.onclick = function() { pickClient(cl.id); };
+    card.innerHTML =
+      '<div class="client-blk" style="background:' + mixHex(cl.c2, 0.86) + ';border-left:10px solid ' + mixHex(cl.c2, 0.1) + ';">' +
+        '<div class="client-chk" id="clchk-' + cl.id + '"><svg class="client-chk-svg" width="10" height="8" viewBox="0 0 10 8" fill="none"><path d="M1 4L3.5 6.5L9 1" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>' +
+        avatarImg(cl.id, 56, 'position:absolute;right:16px;bottom:16px;') + '<div class="client-pre">Défendre</div>' +
+        '<div class="client-nm">' + cl.name + '</div>' +
+        '<div class="client-sr">' + cl.serie + ' · ' + enqProg(cl.id) + '/' + ENQ_LEVELS + ' dossiers résolus</div>' +
+        '<div style="margin-top:11px;display:inline-flex;align-items:center;gap:7px;">' +
+          '<span style="font-size:11px;font-weight:800;letter-spacing:1.2px;color:#3A3A4A;">ACCUSÉ DE</span>' +
+          '<span style="padding:4px 11px;border-radius:999px;background:#FFFFFF;border:1px solid #DADAE3;font-size:13px;font-weight:800;color:#C01B2D;">' + (cl.charge || '—') + '</span>' +
+        '</div>' +
+      '</div>';
+    wrap.appendChild(card);
+  });
+}
+
+function pickClient(id) {
+  CLIENTS.forEach(function(c) { var e = document.getElementById('clc-' + c.id); if (e) e.classList.remove('sel'); });
+  selectedClient = id;
+  var el = document.getElementById('clc-' + id);
+  if (el) el.classList.add('sel');
+  var cl = CLIENTS.filter(function(c) { return c.id === id; })[0];
+  var btn = document.getElementById('client-confirm-btn');
+  if (btn && cl) { btn.style.opacity = '1'; btn.style.pointerEvents = 'all'; btn.textContent = 'Devenir avocat de ' + cl.name; }
+}
+
+function confirmClient() {
+  if (!selectedClient) return;
+  var cl = CLIENTS.filter(function(c) { return c.id === selectedClient; })[0];
+  if (!cl) return;
+  me.clientId = cl.id;
+  me.clientName = cl.name;
+  me.clients = [cl.id];
+  me.onboarded = true;
+  saveSession();
+  if (window.db && me.email) {
+    window.db.ref('users/' + myUid + '/clientId').set(cl.id);
+    window.db.ref('users/' + myUid + '/clientName').set(cl.name);
+  }
+  buildProfile();
+  buildHome();
+  if (typeof startPresence === 'function') startPresence();
+  startEnquete(cl.id);
+}
+
+// Affaire suivante (chaînage compte : fin d'affaire -> suivante)
+function nextCase() {
+  var keys = caseKeys.slice();
+  var i = keys.indexOf(curCase);
+  var nk = keys[(i + 1) % keys.length];
+  if (nk === curCase && keys.length > 1) nk = keys[(i + 2) % keys.length];
+  clearInterval(prepI); clearTimeout(botTimer); clearInterval(judgeI);
+  currentRoom = null; myRole = '';
+  joinDuelAs(nk, 'defense');
+}
+
+// Boutons de fin d'affaire (verdict) selon invité / compte
+function updateDuelVoteActions() {
+  var nextBtn = document.getElementById('dv-next');
+  var acctBtn = document.getElementById('dv-account');
+  if (nextBtn) nextBtn.style.display = 'block';
+  if (acctBtn) acctBtn.style.display = 'none';
+}
+
+function leaveDuel() {
+  clearInterval(prepI);
+  clearTimeout(botTimer);
+  clearInterval(judgeI);
+  if (typeof ldTimer !== 'undefined' && ldTimer) { clearInterval(ldTimer); ldTimer = null; }
+  if (window._ldRef) { try { window._ldRef.off(); } catch(e){} window._ldRef = null; }
+  if (window._ldVotesRef) { try { window._ldVotesRef.off(); } catch(e){} window._ldVotesRef = null; }
+  if (typeof hideLiveVerdict === 'function') hideLiveVerdict();
+  if (window._vgRef) { try { window._vgRef.off(); } catch(e){} window._vgRef = null; }
+  var wasSpectator = (myRole === 'spectator');
+  if (window.db && currentRoom && !wasSpectator) { try { window.db.ref('live-duels/' + currentRoom).remove(); } catch(e){} }
+  currentRoom = null;
+  curCase = '';
+  myRole = '';
+  _myVote = null; window._specVotes = null;
+  if (wasSpectator) { go('verdicts'); loadPublicDuels(); if (typeof loadLiveDuels === 'function') loadLiveDuels(); return; }
+  if (!me.onboarded) { buildClientSelect(); go('client-select'); return; }
+  buildHome(); go('home');
+}
+
+function joinDuelAs(id, role) { myRole = role; joinDuel(id); }
+
+// ===== Inviter un ami : partage du lien de la salle =====
+function shareRoom() {
+  var room = currentRoom, cs = curCase;
+  if (!room || !cs) { alert("Le duel n'est pas encore prêt — patiente une seconde."); return; }
+  var base = window.location.origin + window.location.pathname;
+  var url = base + '?room=' + encodeURIComponent(room) + '&case=' + encodeURIComponent(cs);
+  var cName = (CASES[cs] && CASES[cs].n) ? CASES[cs].n : '';
+  var txt = "Affronte-moi en duel sur D'brief" + (cName ? ' \u2014 ' + cName : '') + ' !';
+  if (navigator.share) {
+    navigator.share({ title: "D'brief", text: txt, url: url }).catch(function(){});
+  } else if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(url).then(function(){ alert('Lien copié ! Envoie-le à ton adversaire.'); }, function(){ window.prompt('Copie ce lien et envoie-le :', url); });
+  } else {
+    window.prompt('Copie ce lien et envoie-le :', url);
+  }
+}
+
+// ===== Rejoindre une salle via le lien (?room=...&case=...) =====
+function handleUrlRoom() {
+  var qs = new URLSearchParams(window.location.search);
+  var room = qs.get('room');
+  var cs = qs.get('case');
+  if (!room || !window.db) { go('home'); return; }
+  currentRoom = room;
+  window.db.ref('rooms/' + room).once('value', function(snap) {
+    var rm = snap.val() || {};
+    if (!cs) cs = rm.caseId || '';
+    if (!cs || !CASES[cs]) { alert("Ce duel n'est plus disponible."); currentRoom = null; go('home'); return; }
+    curCase = cs;
+    var roles = rm.roles || {};
+    var myR = roles.defense ? (roles.accusation ? null : 'accusation') : 'defense';
+    if (!myR) { alert('Ce duel est déjà complet.'); currentRoom = null; go('home'); return; }
+    myRole = myR;
+    var c = CASES[cs];
+    document.getElementById('dw-series').textContent = c.t.toUpperCase();
+    document.getElementById('dw-name').textContent = c.n;
+    document.getElementById('dw-q').textContent = c.q;
+    document.getElementById('dw-av-def').textContent = '?';
+    document.getElementById('dw-av-acc').textContent = '?';
+    document.getElementById('dw-name-def').textContent = 'En attente\u2026';
+    document.getElementById('dw-name-acc').textContent = 'En attente\u2026';
+    document.getElementById('dw-status').textContent = 'Connexion au duel\u2026';
+    document.getElementById('dw-myrole').style.display = 'none';
+    go('duel-wait');
+    window.db.ref('rooms/' + room + '/roles/' + myR).set({ uid: myUid, name: me.name || '' });
+    window.db.ref('rooms/' + room + '/caseId').set(cs);
+    if (myR === 'defense') { updateVs(); } else { updateVsAcc(); }
+    window.db.ref('matchmaking/' + cs).remove();
+    window.db.ref('rooms/' + room + '/roles').on('value', function(snap2) {
+      var r = snap2.val() || {};
+      if (r.defense) {
+        document.getElementById('dw-av-def').textContent = (r.defense.name || '?').substring(0, 2).toUpperCase();
+        document.getElementById('dw-av-def').style.borderStyle = 'solid';
+        document.getElementById('dw-name-def').textContent = r.defense.name || '';
+      }
+      if (r.accusation) {
+        var ae = document.getElementById('dw-av-acc');
+        ae.textContent = (r.accusation.name || '?').substring(0, 2).toUpperCase();
+        ae.style.borderStyle = 'solid'; ae.style.borderColor = '#C01B2D'; ae.style.color = '#C01B2D';
+        document.getElementById('dw-name-acc').textContent = r.accusation.name || '';
+      }
+      document.getElementById('dw-count').textContent = ((r.defense ? 1 : 0) + (r.accusation ? 1 : 0)) + ' personne(s)';
+      if (r.defense && r.accusation) {
+        document.getElementById('dw-status').textContent = 'Adversaire trouvé, c\'est parti !';
+        setTimeout(startDuel, 600);
+      }
+    });
+  });
+}
+
+// ===== Jauge de verdict en direct (style démo) =====
+function listenVerdictGauge() {
+  if (!window.db || !currentRoom) return;
+  if (window._vgRef) { try { window._vgRef.off(); } catch(e){} }
+  window._vgRef = window.db.ref('public-duels/' + currentRoom + '/votes');
+  window._vgRef.on('value', function(s) {
+    var v = s.val() || {}, ks = Object.keys(v), def = 0, acc = 0;
+    for (var i = 0; i < ks.length; i++) { if (v[ks[i]] && v[ks[i]].side === 'defense') def++; else acc++; }
+    var tot = def + acc, pct = tot ? Math.round(def / tot * 100) : 50;
+    var fill = document.getElementById('dvg-fill'); if (fill) fill.style.width = pct + '%';
+    var dd = document.getElementById('dvg-d'); if (dd) dd.textContent = pct + '%';
+    var da = document.getElementById('dvg-a'); if (da) da.textContent = (100 - pct) + '%';
+    var info = document.getElementById('dv-vote-info'); if (info) info.textContent = tot + ' vote' + (tot > 1 ? 's' : '');
+  });
+}
+
+function joinDuel(id) {
+  curCase = id;
+  var c = CASES[id];
+  if (!c) return;
+  var chosenRole = myRole || 'defense';
+
+
+  if (c.jm) {
+    var judgedKey = 'judged_' + id;
+    var judged = localStorage.getItem(judgedKey);
+    if (judged) { alert('Vous avez déjà rendu votre verdict sur cette affaire.'); return; }
+    go('judge-mode');
+    document.getElementById('jm-name').textContent = c.n;
+    document.getElementById('jm-question').textContent = c.q;
+    document.getElementById('jm-def').textContent = c.bd || "Argument de la défense...";
+    document.getElementById('jm-acc').textContent = c.ba || "Argument de l'accusation...";
+    document.getElementById('jm-motiv').value = '';
+    document.getElementById('jm-count').textContent = '0/600';
+    var jTot = 600, jLeft = jTot;
+    clearInterval(judgeI);
+    uR('jm-ring', 1);
+    document.getElementById('jm-timer').textContent = fT(jLeft);
+    judgeI = setInterval(function() {
+      jLeft--;
+      if (jLeft <= 0) { clearInterval(judgeI); if (!judgeChoice) judgeChoice = 'COUPABLE'; judgeDecision(); return; }
+      document.getElementById('jm-timer').textContent = fT(jLeft);
+      uR('jm-ring', jLeft / jTot);
+    }, 1000);
+    return;
+  }
+
+  currentRoom = null;
+  document.getElementById('ds-arg').value = '';
+  document.getElementById('ds-count').textContent = '0 caractères';
+  document.getElementById('ds-opp-status').style.display = 'none';
+  document.getElementById('dw-series').textContent = c.t.toUpperCase();
+  document.getElementById('dw-name').textContent = c.n;
+  document.getElementById('dw-q').textContent = c.q;
+  document.getElementById('dw-av-def').textContent = '?';
+  document.getElementById('dw-av-def').style.borderStyle = 'dashed';
+  document.getElementById('dw-av-acc').textContent = '?';
+  document.getElementById('dw-av-acc').style.borderStyle = 'dashed';
+  document.getElementById('dw-av-acc').style.borderColor = '#DADAE3';
+  document.getElementById('dw-av-acc').style.color = '#4A4A5A';
+  document.getElementById('dw-name-def').textContent = 'En attente…';
+  document.getElementById('dw-name-acc').textContent = 'En attente…';
+  document.getElementById('dw-status').textContent = "Recherche d'un adversaire…";
+  document.getElementById('dw-myrole').style.display = 'none';
+  var _dwMy = document.getElementById('dw-myrole');
+  _dwMy.textContent = chosenRole === 'defense' ? 'Tu défends' : 'Tu accuses';
+  _dwMy.style.color = chosenRole === 'defense' ? '#15803D' : '#C01B2D';
+  _dwMy.style.display = 'block';
+  go('duel-wait');
+  clearInterval(prepI);
+  var _dwT = 0;
+  prepI = setInterval(function() {
+    _dwT++;
+    var st = document.getElementById('dw-status');
+    if (st && st.textContent.indexOf('Adversaire trouv') !== 0) st.textContent = _dwT < 6 ? "Recherche d'un adversaire\u2026 " + _dwT + ' s' : 'Un avocat te rejoint\u2026';
+  }, 1000);
+
+  if (!window.db) return;
+
+  window.db.ref('matchmaking/' + id).once('value', function(snap) {
+    var mk = snap.val();
+    if (mk && mk.uid !== myUid && mk.status === 'waiting' && mk.role !== chosenRole) {
+      currentRoom = mk.roomId;
+      myRole = chosenRole;
+      window.db.ref('rooms/' + currentRoom + '/roles/' + chosenRole).set({ uid: myUid, name: me.name || '' });
+      window.db.ref('matchmaking/' + id).remove();
+      if (chosenRole === 'defense') { updateVs(); } else { updateVsAcc(); }
+    } else {
+      currentRoom = id + '_' + Date.now().toString(36);
+      myRole = chosenRole;
+      window.db.ref('rooms/' + currentRoom + '/roles/' + chosenRole).set({ uid: myUid, name: me.name || '' });
+      window.db.ref('rooms/' + currentRoom + '/caseId').set(id);
+      window.db.ref('matchmaking/' + id).set({ uid: myUid, roomId: currentRoom, role: chosenRole, status: 'waiting', ts: Date.now() });
+      if (chosenRole === 'defense') { updateVs(); } else { updateVsAcc(); }
+      clearTimeout(botTimer);
+      botTimer = setTimeout(function() {
+        var oppRole2 = chosenRole === 'defense' ? 'accusation' : 'defense';
+        window.db.ref('rooms/' + currentRoom + '/roles/' + oppRole2).once('value', function(s) {
+          if (!s.val()) {
+            window.db.ref('matchmaking/' + id).remove();
+            window.db.ref('rooms/' + currentRoom + '/roles/' + oppRole2).set({ uid: 'bot', name: "Avocat du barreau" });
+            setTimeout(function() {
+              var c2 = CASES[curCase];
+              var botArg = chosenRole === 'defense' ? c2.ba : c2.bd;
+              window.db.ref('rooms/' + currentRoom + '/arguments/' + oppRole2).set({ text: botArg, uid: 'bot', name: "Avocat du barreau", ts: Date.now() });
+            }, 3000);
+          }
+        });
+      }, 6000);
+    }
+
+    window.db.ref('rooms/' + currentRoom + '/roles').on('value', function(snap2) {
+      var r = snap2.val() || {};
+      if (r.defense) {
+        document.getElementById('dw-av-def').textContent = (r.defense.name || '?').substring(0, 2).toUpperCase();
+        document.getElementById('dw-av-def').style.borderStyle = 'solid';
+        document.getElementById('dw-name-def').textContent = r.defense.name || '';
+      }
+      if (r.accusation) {
+        document.getElementById('dw-av-acc').textContent = (r.accusation.name || '?').substring(0, 2).toUpperCase();
+        document.getElementById('dw-av-acc').style.borderStyle = 'solid';
+        document.getElementById('dw-av-acc').style.borderColor = '#C01B2D';
+        document.getElementById('dw-av-acc').style.color = '#C01B2D';
+        document.getElementById('dw-name-acc').textContent = r.accusation.name || '';
+      }
+      document.getElementById('dw-count').textContent = ((r.defense ? 1 : 0) + (r.accusation ? 1 : 0)) + ' personne(s)';
+      if (r.defense && r.accusation) {
+        clearTimeout(botTimer);
+        window.db.ref('matchmaking/' + curCase).remove();
+        document.getElementById('dw-status').textContent = 'Adversaire trouvé, c\'est parti !';
+        setTimeout(startDuel, 700);
+      }
+    });
+  });
+}
+
+function updateVs() {
+  document.getElementById('dw-av-def').textContent = (me.name || '?').substring(0, 2).toUpperCase();
+  document.getElementById('dw-av-def').style.borderStyle = 'solid';
+  document.getElementById('dw-name-def').textContent = me.name;
+  document.getElementById('dw-myrole').textContent = 'Vous êtes la DÉFENSE';
+  document.getElementById('dw-myrole').style.display = 'block';
+  document.getElementById('dw-myrole').style.color = '#15803D';
+}
+
+function updateVsAcc() {
+  document.getElementById('dw-av-acc').textContent = (me.name || '?').substring(0, 2).toUpperCase();
+  document.getElementById('dw-av-acc').style.borderStyle = 'solid';
+  document.getElementById('dw-av-acc').style.borderColor = '#C01B2D';
+  document.getElementById('dw-av-acc').style.color = '#C01B2D';
+  document.getElementById('dw-name-acc').textContent = me.name;
+  document.getElementById('dw-myrole').textContent = "Vous êtes l'ACCUSATION";
+  document.getElementById('dw-myrole').style.display = 'block';
+  document.getElementById('dw-myrole').style.color = '#C01B2D';
+}
+
+function startDuel() {
+  var c = CASES[curCase];
+  if (!c) return;
+  if (window.db && currentRoom) {
+    window.db.ref('rooms/' + currentRoom + '/roles').once('value', function(s){
+      var r = s.val() || {};
+      window.db.ref('live-duels/' + currentRoom).set({
+        caseId: curCase, caseName: c.n, caseType: c.t,
+        defName: (r.defense && r.defense.name) || 'Défense',
+        accName: (r.accusation && r.accusation.name) || 'Accusation',
+        startedAt: Date.now()
+      });
+    });
+  }
+  document.getElementById('dd-name').textContent = c.n;
+  document.getElementById('dd-dos').textContent = c.dos || c.q;
+  var _re = document.getElementById('dd-reproche'); if (_re) _re.textContent = c.re || c.q; var _pa = document.getElementById('dd-parties'); if (_pa) _pa.innerHTML = '<b>' + (c.acc || 'La partie plaignante') + '</b> <span style="color:#3A3A4A;font-weight:400;">accuse</span> <b>' + (c.def || '') + '</b>';
+  document.getElementById('dd-series-tag').textContent = c.t;
+  var cn = c.n.split(' vs ');
+  document.getElementById('dd-role').textContent = myRole === 'defense' ? 'DÉFENSE — Vous défendez ' + cn[0] : 'ACCUSATION — Vous accusez ' + cn[0];
+  document.getElementById('dd-role').style.color = myRole === 'defense' ? '#15803D' : '#C01B2D';
+  go('duel-dossier');
+  var tot = 20, left = tot;
+  clearInterval(prepI);
+  uR('dd-ring', 1);
+  document.getElementById('dd-timer').textContent = fT(left);
+  prepI = setInterval(function() {
+    left--;
+    if (left <= 0) { clearInterval(prepI); startLiveDuel(); return; }
+    document.getElementById('dd-timer').textContent = fT(left);
+    uR('dd-ring', left / tot);
+  }, 1000);
+}
+
+var DA_E="#ff4e8a", DA_L="#5b8def", DA_A="#ff7a2e", DA_T="#a24bfa";
+var DUEL_ARGS = {
+  ghost_power:{def:[{lab:"L'émotion",c:DA_E,reco:true,prev:"Tout ce qu'il a bâti, il l'a bâti pour offrir aux siens la vie propre qu'on lui refusait. Le condamner, c'est condamner un homme d'avoir voulu sortir sa famille de la rue."},{lab:"La logique",c:DA_L,prev:"Pas un ordre signé, pas une arme à sa main. Vous le jugez sur ce qu'il représente, jamais sur ce qu'on peut prouver."},{lab:"La comparaison",c:DA_T,prev:"Montrez-moi, dans ce milieu, un seul homme aux mains plus propres. Vous n'en trouverez pas — et pourtant lui seul est au banc."}],acc:[{lab:"Les faits",c:DA_L,reco:true,prev:"Comptez les corps autour de lui : un associé, une amie, presque sa propre femme. Chaque mort porte sa signature, toutes au nom du même trône."},{lab:"Le retournement",c:DA_T,prev:"Sa famille ? Il a fait de son propre fils un meurtrier. On ne protège pas les siens en les jetant dans le sang."},{lab:"La péroraison",c:DA_A,prev:"Tuer pour garder son empire, ce n'est pas aimer. C'est régner. Et un roi qui sacrifie ses sujets n'a jamais aimé personne."}]},
+  walter1:{def:[{lab:"L'émotion",c:DA_E,reco:true,prev:"Un homme condamné par le cancer, qui ne voulait qu'une chose : ne pas laisser les siens sans rien. La peur de mourir fait basculer même les justes."},{lab:"La comparaison",c:DA_T,prev:"La dose était calculée pour que l'enfant survive. Un monstre n'aurait jamais compté les milligrammes."},{lab:"Le doute",c:DA_L,prev:"Vous voyez Heisenberg. Moi je vous montre un prof de chimie humilié, terrifié, qui n'a jamais rien voulu de tout cela au départ."}],acc:[{lab:"Les faits",c:DA_L,reco:true,prev:"Il a empoisonné un enfant de huit ans, puis regardé Jesse s'effondrer en sachant qu'il en était la cause. Aucune famille ne justifie cela."},{lab:"Le retournement",c:DA_T,prev:"Il l'a avoué lui-même, à la fin : il l'a fait parce qu'il aimait ça. La famille n'était qu'un alibi qu'il se racontait."},{lab:"L'attaque",c:DA_A,prev:"Il a regardé Jane mourir sans lever le petit doigt. Voilà l'homme qu'on nous demande d'excuser."}]},
+  lupin1:{def:[{lab:"L'émotion",c:DA_E,reco:true,prev:"Son père est mort en prison pour un vol qu'il n'avait pas commis. Assane ne fait que rendre à un innocent l'honneur que la justice lui a volé."},{lab:"La logique",c:DA_L,prev:"Pas une goutte de sang en toute une vie. Son seul crime, c'est d'être plus malin que ceux qui l'ont brisé."},{lab:"La comparaison",c:DA_T,prev:"Quand la justice protège le puissant et enterre le faible, qui blâmer celui qui rétablit l'équilibre à sa façon ?"}],acc:[{lab:"La logique",c:DA_L,reco:true,prev:"La douleur n'a jamais effacé un délit. Aussi belle soit l'histoire, un voleur reste un voleur devant la loi."},{lab:"L'attaque",c:DA_A,prev:"Sa vengeance, il l'a payée avec la sécurité de sa femme et de son fils. Les vrais innocents de cette affaire, ce sont eux."},{lab:"Le juré",c:DA_T,prev:"S'il suffit d'avoir souffert pour se placer au-dessus des lois, alors plus aucune loi ne tient. Où s'arrête-t-on ?"}]},
+  topboy1:{def:[{lab:"L'émotion",c:DA_E,reco:true,prev:"La rue l'a élevé sans rien lui offrir qu'un seul code : tu obéis ou tu meurs. On ne juge pas un homme aux règles d'un monde qu'on ne lui a pas laissé choisir."},{lab:"La logique",c:DA_L,prev:"L'ordre venait d'au-dessus de lui. Refuser, c'était sa propre mort — et celle de bien d'autres."},{lab:"La comparaison",c:DA_T,prev:"Combien, nés dans ce béton, auraient survécu les mains pures ? Lui au moins n'a jamais menti sur ce qu'il était."}],acc:[{lab:"Les faits",c:DA_L,reco:true,prev:"Il a regardé Jamie dans les yeux — un homme qui essayait juste de sauver ses frères — et il a tiré. Aaron n'a plus de frère à cause de ce code."},{lab:"La logique",c:DA_T,prev:"Le code de la rue n'est pas une loi. C'est l'excuse que se donnent ceux qui ont choisi de tuer."},{lab:"L'attaque",c:DA_A,prev:"Il a le choix. Il l'a toujours eu. Et chaque fois, il choisit la gâchette."}]},
+  tommy1:{def:[{lab:"L'émotion",c:DA_E,reco:true,prev:"Il a sorti les Shelby de la boue et les a hissés là où personne ne les croyait capables d'aller. Ce sang, c'était le prix d'une famille qui ne manquerait plus jamais."},{lab:"La logique",c:DA_L,prev:"Un survivant des tranchées joue les cartes qu'on lui a données. Reprochez la guerre à ceux qui l'ont déclenchée, pas à celui qui en est revenu."},{lab:"La comparaison",c:DA_T,prev:"Quel chef, à cette époque, dans ce monde, a gardé les mains propres ? Aucun. Lui au moins savait pourquoi il se battait."}],acc:[{lab:"Les faits",c:DA_L,reco:true,prev:"Il a vu Arthur se noyer dans la drogue et la violence, et il a continué à lui confier les sales besognes — parce qu'Arthur était utile."},{lab:"L'attaque",c:DA_A,prev:"Chaque Shelby saigne pour SES guerres, SES ambitions. Une famille n'est pas un champ de bataille où l'on jette les siens."},{lab:"La péroraison",c:DA_T,prev:"Élever les siens, ce n'est pas les broyer un à un pour garder son trône. Cela porte un nom : la tyrannie."}]},
+  snowfall1:{def:[{lab:"L'émotion",c:DA_E,reco:true,prev:"Un gamin brillant à qui l'Amérique avait fermé toutes les portes. Il a saisi la seule ouverture qu'on lui laissait — celle qu'on avait déposée dans son quartier."},{lab:"La logique",c:DA_L,prev:"Le crack n'est pas venu de lui, mais de forces immenses qui le dépassaient. S'il avait refusé, un autre aurait vendu à sa place."},{lab:"Le doute",c:DA_T,prev:"Il n'a jamais haï South Central. Il a voulu en sortir, et en sortir les siens. Est-ce vraiment cela, trahir ?"}],acc:[{lab:"Les faits",c:DA_L,reco:true,prev:"Il savait, mieux que quiconque, ce que le crack ferait aux familles de ses voisins. Il l'a vendu quand même, et s'est enrichi sur leurs ruines."},{lab:"La logique",c:DA_T,prev:"Il avait l'intelligence de réussir cent autres façons. Il a choisi celle qui détruisait les siens."},{lab:"La péroraison",c:DA_A,prev:"Bâtir son empire sur les cendres de son propre quartier, ce n'est pas survivre. C'est trahir tout ce qui vous a fait."}]},
+  valide1:{def:[{lab:"L'émotion",c:DA_E,reco:true,prev:"Sorti de la galère à la force du poignet, il s'est juré de ne jamais y retomber. Dans ce milieu, la moindre faiblesse et tu disparais."},{lab:"La logique",c:DA_L,prev:"Personne ne reste au sommet du rap par sentimentalisme. Il a fait ce que le jeu exige de quiconque veut y survivre."},{lab:"La comparaison",c:DA_T,prev:"Qui, arrivé tout en haut après être parti de rien, n'a jamais dû couper un lien pour ne pas tomber ?"}],acc:[{lab:"Les faits",c:DA_L,reco:true,prev:"William l'a fait. Il l'a lancé, cru, porté. Et Apash l'a renié dès que sa lumière a commencé à gêner la sienne."},{lab:"La logique",c:DA_T,prev:"La gloire n'a jamais justifié la trahison. Un homme qui vend celui qui l'a fait peut vendre n'importe qui."},{lab:"La péroraison",c:DA_A,prev:"Ce n'est pas le milieu qui l'a changé. C'est lui qui a choisi son ego avant sa parole."}]},
+  annalise1:{def:[{lab:"L'émotion",c:DA_E,reco:true,prev:"Elle leur a offert ce qu'aucune fac ne donnera jamais : la vérité crue du droit, et sa protection, encore et encore, au péril de sa propre vie."},{lab:"La logique",c:DA_L,prev:"Ce sont eux qui ont agi, eux qui ont franchi la ligne. Elle n'a fait que tenter de limiter le désastre qu'ils avaient déclenché."},{lab:"Le doute",c:DA_T,prev:"Une femme brisée, qui sombre, et qui se relève malgré tout pour ne pas les abandonner. Est-ce vraiment cela, une manipulatrice ?"}],acc:[{lab:"Les faits",c:DA_L,reco:true,prev:"Elle a recruté des étudiants vulnérables, les a rendus complices de meurtres, puis s'est servie de leur loyauté comme d'un bouclier."},{lab:"La logique",c:DA_T,prev:"Chaque fois que cela la menace, elle les expose pour se sauver, elle. Une mentor protège — elle, elle sacrifie."},{lab:"L'attaque",c:DA_A,prev:"Ceux qu'elle devait élever vers le droit, elle les a salis à jamais. On ne s'en relève pas."}]},
+  sakho1:{def:[{lab:"L'émotion",c:DA_E,reco:true,prev:"Il enfreint les règles pour sauver des vies que la procédure laisserait mourir. Face à des coupables que la loi protège, il est le dernier rempart."},{lab:"La logique",c:DA_L,prev:"Un système imparfait laisse filer les vrais criminels. Un flic qui joue selon leurs règles est parfois le seul qui puisse les arrêter."},{lab:"La comparaison",c:DA_T,prev:"Quel grand enquêteur n'a jamais contourné une règle pour atteindre la vérité ? Le résultat lui donne raison."}],acc:[{lab:"La logique",c:DA_L,reco:true,prev:"Le jour où chaque flic décide seul quelles lois il respecte, il n'y a plus de loi — il n'y a que des hommes armés qui se croient justes."},{lab:"L'attaque",c:DA_A,prev:"Il s'introduit, il intimide, il manipule. Et il entraîne dans ses transgressions ceux qui ont le malheur de le suivre."},{lab:"La péroraison",c:DA_T,prev:"La vérité n'a jamais autorisé le mépris du droit. Un policier au-dessus des lois n'est plus un policier."}]},
+  nemesis1:{def:[{lab:"L'émotion",c:DA_E,reco:true,prev:"Une femme qui découvre l'homme de sa vie sous un autre visage, et doit choisir entre le détruire ou protéger ce qui lui reste. Qui trancherait sans trembler ?"},{lab:"La logique",c:DA_L,prev:"Sans preuve, parler n'aurait rien sauvé — cela n'aurait fait que tout détruire, sa famille la première."},{lab:"Le doute",c:DA_T,prev:"Elle n'a pas couvert un crime. Elle a porté seule un secret qui la rongeait, parce qu'elle n'avait personne à qui le confier."}],acc:[{lab:"Les faits",c:DA_L,reco:true,prev:"Elle a écouté Candice lui parler de son mari brisé par cette enquête — et elle a souri. Elle savait. Ce silence porte un nom."},{lab:"La logique",c:DA_T,prev:"Savoir et se taire, ce n'est pas de l'amour. C'est de la complicité, choisie en connaissance de cause."},{lab:"La péroraison",c:DA_A,prev:"Protéger un coupable par confort, c'est trahir chacune de ses victimes."}]},
+  leconkr1:{def:[{lab:"L'émotion",c:DA_E,reco:true,prev:"Quand le harcèlement pousse des enfants au désespoir et que les adultes sont impuissants, l'inaction tue. Lui agit, et rend leur sécurité à ceux que la terreur écrasait."},{lab:"La logique",c:DA_L,prev:"Face à des bourreaux que rien n'arrête, la douceur ne sauve personne. Parfois, seule la fermeté fait reculer la violence."},{lab:"Le doute",c:DA_T,prev:"Il n'aime pas la violence : il la retourne contre ceux qui en abusent. Devant un enfant tabassé, resteriez-vous les bras croisés ?"}],acc:[{lab:"La logique",c:DA_L,reco:true,prev:"Combattre la violence par la violence, c'est la nourrir. Qui affronte les monstres avec leurs armes finit toujours par leur ressembler."},{lab:"L'attaque",c:DA_A,prev:"Il frappe et humilie des adolescents avec le mandat de l'État. Ce n'est pas de la justice : c'est un abus de pouvoir institutionnalisé."},{lab:"La péroraison",c:DA_T,prev:"Aucune fin ne justifie qu'un adulte mandaté lève la main sur un enfant. La peur n'a jamais été la justice."}]},
+  blood1:{def:[{lab:"L'émotion",c:DA_E,reco:true,prev:"Kola était un homme violent qui aurait fini par tuer Kemi. Dans l'urgence et la terreur, Sarah n'a pensé qu'à une chose : sauver son amie."},{lab:"La logique",c:DA_L,prev:"C'était lui ou elle. La légitime défense n'est pas un crime — c'est le réflexe de qui veut vivre."},{lab:"Le doute",c:DA_T,prev:"Qui, terrifié, le corps encore tremblant, raisonnerait parfaitement dans l'instant ? Elle a paniqué, elle n'a pas calculé."}],acc:[{lab:"Les faits",c:DA_L,reco:true,prev:"Elle a menti à Kemi pendant des semaines, l'a transformée en fugitive, en complice d'un crime qu'elle n'avait pas commis."},{lab:"La logique",c:DA_T,prev:"Pour échapper aux conséquences, elle a fait porter le poids de son acte à la seule personne qui lui faisait confiance."},{lab:"La péroraison",c:DA_A,prev:"Sauver sa peau en enchaînant son amie à un secret capable de la détruire — cela, c'est impardonnable."}]},
+  maitresse1:{def:[{lab:"L'émotion",c:DA_E,reco:true,prev:"Elle n'a fait aucune promesse, juré aucune fidélité. Elle a aimé un homme venu à elle. Le serment brisé, c'est lui qui l'avait fait."},{lab:"La logique",c:DA_L,prev:"Ce n'est pas elle qui devait loyauté à Dialika. On ne peut trahir un pacte qu'on n'a jamais signé."},{lab:"Le doute",c:DA_T,prev:"Choisit-on vraiment de qui l'on tombe amoureux ? Si le cœur obéissait à nos principes, il n'y aurait jamais de drame."}],acc:[{lab:"L'émotion",c:DA_E,reco:true,prev:"Une épouse, des enfants, un foyer — et elle s'y est installée en sachant exactement ce qu'elle brisait."},{lab:"La logique",c:DA_L,prev:"Elle savait qu'il était marié. Elle a choisi de continuer. La liberté s'arrête où elle détruit sciemment la vie d'une autre."},{lab:"La péroraison",c:DA_A,prev:"Aimer n'a jamais autorisé à bâtir son bonheur sur les ruines d'une famille."}]},
+  who2:{def:[{lab:"L'émotion",c:DA_E,reco:true,prev:"Il porte peut-être seul une vérité si lourde qu'il refuse de l'imposer aux autres. Se taire, parfois, c'est protéger plus que parler."},{lab:"La logique",c:DA_L,prev:"Révéler sa source mettrait le groupe entier en danger. Son silence n'est pas un calcul : c'est un bouclier."},{lab:"Le doute",c:DA_T,prev:"Être plus lucide que les autres, est-ce un crime ? On lui reproche une intelligence qu'on aimerait avoir."}],acc:[{lab:"La logique",c:DA_L,reco:true,prev:"Il sait toujours avant tout le monde, et ne dit jamais d'où cela vient. Diriger par le secret, ce n'est pas guider : c'est manipuler."},{lab:"L'attaque",c:DA_A,prev:"Ce savoir lui donne l'ascendant sur le groupe — et il garde jalousement la seule chose qui pourrait l'expliquer."},{lab:"La péroraison",c:DA_T,prev:"Un homme qui cache l'origine de son pouvoir règne par la peur, pas par la confiance."}]},
+  nuitdesrois1:{def:[{lab:"L'émotion",c:DA_E,reco:true,prev:"Sans ce rituel, la MACA sombrerait dans la violence brute. Il a transformé un enfer où l'on s'entretue en un monde où la parole, au moins, a une valeur."},{lab:"La logique",c:DA_L,prev:"Dans une jungle sans loi, seul un ordre fort empêche le chaos. Roi d'un tel lieu, qui gouvernerait par la douceur ?"},{lab:"Le doute",c:DA_T,prev:"Il n'a pas vraiment choisi ce pouvoir. Il en porte le poids, et avec lui le fragile équilibre d'un monde que personne d'autre ne tient."}],acc:[{lab:"L'attaque",c:DA_A,reco:true,prev:"Il a inventé une tradition sur mesure pour se donner un droit de vie et de mort. La coutume n'est que le masque de sa domination."},{lab:"La logique",c:DA_L,prev:"Chaque nuit, un homme doit raconter ou mourir. Voilà le prix de son trône : une vie suspendue à son bon vouloir."},{lab:"La péroraison",c:DA_T,prev:"Régner par la terreur en l'appelant tradition, cela reste régner par la terreur."}]},
+  heritage1:{def:[{lab:"L'émotion",c:DA_E,reco:true,prev:"Au cœur du deuil, quelqu'un devait protéger le patrimoine que le fils, effondré, ne pouvait gérer. Il a tenu ce rôle ingrat dont personne ne voulait."},{lab:"La logique",c:DA_L,prev:"Gérer n'est pas voler. Il a préservé l'ensemble du bien le temps que la famille se relève — rien n'a disparu."},{lab:"Le doute",c:DA_T,prev:"On l'accuse parce qu'il est resté quand tout le monde fuyait. La prudence d'un gardien ressemble parfois, de loin, à une mainmise."}],acc:[{lab:"Les faits",c:DA_L,reco:true,prev:"Il a attendu que son frère soit en terre pour mettre la main sur ce qu'il n'avait jamais obtenu de son vivant."},{lab:"La logique",c:DA_T,prev:"Le deuil d'un fils n'a jamais fait de lui un incapable. Cette gestion, c'est une dépossession déguisée en prudence."},{lab:"La péroraison",c:DA_A,prev:"Profiter de la douleur d'un endeuillé pour capter son héritage, aucun lien de sang ne l'excuse."}]},
+  tag1:{def:[{lab:"L'émotion",c:DA_E,reco:true,prev:"Son talent, c'est tout ce que la rue lui a donné. C'est par le ballon qu'il existe — lui retirer son jeu, c'est lui retirer sa voix."},{lab:"La logique",c:DA_L,prev:"Ce sont ses dribbles, ses buts, qui gagnent les matchs. Sans son génie, cette équipe n'aurait jamais rien gagné du tout."},{lab:"La comparaison",c:DA_T,prev:"Tous les grands joueurs ont eu cette part d'ego. C'est le moteur qui les pousse à oser ce que personne d'autre ne tente."}],acc:[{lab:"L'attaque",c:DA_A,reco:true,prev:"Il préfère rater un dribble impossible que réussir une passe simple. Il confond son talent avec le droit d'ignorer ses coéquipiers."},{lab:"La logique",c:DA_L,prev:"Un match se gagne à onze. Le génie qui joue seul fait perdre toute l'équipe — talent ou pas."},{lab:"La péroraison",c:DA_T,prev:"Faire passer son show personnel avant les siens, ce n'est pas du talent. C'est de l'égoïsme."}]},
+  dinercon1:{def:[{lab:"L'émotion",c:DA_E,reco:true,prev:"Pignon n'a jamais voulu nuire. À chaque catastrophe, il croyait sincèrement aider. On ne condamne pas un homme pour la pureté maladroite de ses intentions."},{lab:"La logique",c:DA_L,prev:"C'est Brochant qui a monté ce dîner cruel pour se moquer de lui. Le piège s'est refermé sur son auteur — pas sur sa victime."},{lab:"Le doute",c:DA_T,prev:"Un homme de bonne foi, naïf, qu'on a invité pour rire de lui. Le vrai con de l'histoire est-il vraiment celui qu'on croit ?"}],acc:[{lab:"Les faits",c:DA_L,reco:true,prev:"En quelques heures : la femme de Brochant en fuite, le fisc alerté, une maîtresse débarquée. La bonne intention n'efface pas l'ampleur des dégâts."},{lab:"La logique",c:DA_T,prev:"À un moment, l'incompétence qui détruit tout sur son passage fait autant de mal qu'une vraie méchanceté."},{lab:"La péroraison",c:DA_A,prev:"Vouloir bien faire ne suffit pas quand on laisse un champ de ruines derrière soi."}]},
+  bloom1:{def:[{lab:"L'émotion",c:DA_E,reco:true,prev:"Elle a grandi en se croyant ordinaire, puis a découvert un destin qu'elle n'avait pas demandé. Elle aurait pu fuir. Elle a choisi de se battre."},{lab:"La logique",c:DA_L,prev:"On ne choisit pas son sang. On choisit ce qu'on en fait. Bloom a assumé une responsabilité que beaucoup auraient refusée."},{lab:"Le doute",c:DA_T,prev:"Lui reprocher ses origines, est-ce juste ? Le mérite, ce n'est pas d'où l'on part, c'est ce qu'on décide d'affronter."}],acc:[{lab:"La logique",c:DA_L,reco:true,prev:"Elle débarque sans formation, sans effort, et s'impose comme la plus puissante grâce à sa seule naissance. C'est le privilège déguisé en destin."},{lab:"L'attaque",c:DA_A,prev:"Tout ce qu'elle a, elle le doit au hasard de son sang, pas à son travail. Et elle se pare pourtant d'une grandeur qu'elle n'a pas gagnée."},{lab:"La péroraison",c:DA_T,prev:"Une héroïne qui hérite de sa gloire au lieu de la conquérir incarne exactement ce que le mérite devrait combattre."}]}
+};
+
+var plSelected = [];
+var PL_MAX = 5;
+function colForLab(lab){
+  var l = (lab || '').toLowerCase();
+  if (l.indexOf('motion') > -1) return '#FF4E8A';
+  if (l.indexOf('logique') > -1 || l.indexOf('fait') > -1) return '#3A7BD5';
+  if (l.indexOf('attaque') > -1 || l.indexOf('frontale') > -1 || l.indexOf('roraison') > -1) return '#FF7A2E';
+  if (l.indexOf('jur') > -1 || l.indexOf('doute') > -1 || l.indexOf('retournement') > -1 || l.indexOf('comparaison') > -1 || l.indexOf('aveu') > -1) return '#A24BFA';
+  return '#FF7A2E';
+}
+function plData(){
+  if (typeof DUEL_ARGS === 'undefined' || !DUEL_ARGS[curCase]) return null;
+  var key = (myRole === 'accusation') ? 'acc' : 'def';
+  return DUEL_ARGS[curCase][key] || null;
+}
+var pickedArg = -1;
+function renderArgPicker(){
+  pickedArg = -1;
+  dsBtnState(false);
+  clearInterval(djI); var _dj = document.getElementById('dj'); if (_dj) _dj.className = 'dj';
+  var data = plData();
+  var pool = document.getElementById('pl-pool');
+  var fb = document.getElementById('pl-fallback');
+  document.getElementById('pl-title').textContent = (myRole === 'accusation') ? 'VOTRE RÉQUISITOIRE' : 'VOTRE PLAIDOIRIE';
+  document.getElementById('ds-arg').value = '';
+  var comp = document.getElementById('pl-compose'); if (comp) comp.style.display = 'none';
+  var mt = document.getElementsByClassName('pl-meter')[0]; if (mt) mt.style.display = 'none';
+  var hd = document.getElementsByClassName('pl-head')[0]; if (hd) hd.style.display = 'none';
+  var lbl = document.getElementById('pl-pool-label');
+  if (!data || !data.length) {
+    pool.style.display = 'none';
+    if (lbl) lbl.style.display = 'none';
+    fb.style.display = 'block'; fb.value = '';
+    return;
+  }
+  fb.style.display = 'none';
+  if (lbl) { lbl.style.display = 'block'; lbl.textContent = (myRole === 'accusation') ? 'CHOISISSEZ VOTRE CHARGE' : 'CHOISISSEZ VOTRE PLAIDOIRIE'; }
+  pool.style.display = 'flex';
+  pool.className = 'pl-pool dd-cards';
+  pool.innerHTML = '';
+  for (var i = 0; i < data.length; i++) {
+    (function(arg, idx){
+      var col = arg.c || colForLab(arg.lab);
+      var el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'dd-card' + (arg.reco ? ' reco' : '');
+      el.innerHTML = '<span class="dd-bar" style="background:' + col + '"></span><span class="dd-lab" style="color:' + col + '">' + arg.lab + '</span><span class="dd-prev">' + arg.prev + '</span>' + (arg.reco ? '<span class="dd-tag">Recommandé</span>' : '<span class="dd-chev">\u203A</span>');
+      el.onclick = function(){ pickArg(idx, el, arg); };
+      pool.appendChild(el);
+    })(data[i], i);
+  }
+}
+function pickArg(idx, el, arg){
+  pickedArg = idx;
+  var all = document.getElementById('pl-pool').children;
+  for (var k = 0; k < all.length; k++){ all[k].className = all[k].className.replace(/ picked/g, ''); }
+  if (el.className.indexOf('picked') === -1) el.className += ' picked';
+  document.getElementById('ds-arg').value = arg.prev;
+  dsBtnState(true);
+  try { if (navigator.vibrate) navigator.vibrate(12); } catch(e) {}
+  try { if (el.scrollIntoView) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch(e2) {}
+}
+function dsBtnState(ok){
+  var b = document.getElementById('ds-submit'), hn = document.getElementById('ds-hint');
+  if (b) { b.textContent = ok ? 'Valider cet argument \u2713' : 'Soumettre mon argument'; b.className = 'btn bp2' + (ok ? ' ds-btn-ok' : ''); }
+  if (hn) hn.textContent = ok ? 'Bon choix. Vous pouvez en changer avant de valider.' : "Touchez l'argument le plus fort, puis validez.";
+}
+function dsTick(left){
+  var t = document.getElementById('ds-timer'); if (!t) return;
+  t.className = (left <= 15) ? 'low' : '';
+}
+var djI = null;
+function dsJudging(done){
+  var el = document.getElementById('dj');
+  if (!el) { done(); return; }
+  var msgs = ['Lecture de vos arguments\u2026', 'Pesée des preuves\u2026', 'Le jury se retire\u2026'];
+  var n = 0;
+  el.className = 'dj on';
+  function paint(){
+    var s = document.getElementById('dj-s'); if (s) s.textContent = msgs[n];
+    for (var k = 1; k <= 3; k++) { var d = document.getElementById('dj' + k); if (d) d.className = (k <= n + 1) ? 'on' : ''; }
+  }
+  paint();
+  clearInterval(djI);
+  djI = setInterval(function(){
+    n++;
+    if (n >= msgs.length) { clearInterval(djI); el.className = 'dj'; done(); return; }
+    paint();
+  }, 700);
+}
+var dwMsgs = ['Préparez-vous : vos arguments comptent double.', 'Astuce : une phrase courte frappe plus fort.', 'Le public votera à la fin du duel.', 'Gardez votre meilleur argument pour la fin.'];
+var dwN = 0;
+setInterval(function(){
+  var w = document.getElementById('duel-wait'), s = document.getElementById('dw-sub');
+  if (!w || !s || w.className.indexOf('on') === -1) return;
+  dwN = (dwN + 1) % dwMsgs.length; s.textContent = dwMsgs[dwN];
+}, 3500);
+function defaultArgText(){
+  var data = plData(); if (!data || !data.length) return '';
+  for (var i = 0; i < data.length; i++){ if (data[i].reco) return data[i].prev; }
+  return data[0].prev;
+}
+function plToggle(){}
+function plRemove(){}
+function plRenderCompose(){}
+
+function goToSubmit() {
+  clearInterval(prepI);
+  var c = CASES[curCase];
+  var cn = c.n.split(' vs ');
+  document.getElementById('ds-arg').value = '';
+  document.getElementById('ds-count').textContent = '0 caractères';
+  document.getElementById('ds-role2').textContent = myRole === 'defense' ? 'DÉFENSE — Vous défendez ' + cn[0] : 'ACCUSATION — Vous accusez ' + cn[0];
+  document.getElementById('ds-role2').style.color = myRole === 'defense' ? '#15803D' : '#C01B2D';
+  document.getElementById('ds-case-name').textContent = c.n;
+  go('duel-submit');
+  renderArgPicker();
+  var tot = (c || {}).wt || 120, left = tot;
+  clearInterval(prepI);
+  uR('ds-ring', 1);
+  dsTick(99);
+  document.getElementById('ds-timer').textContent = fT(left);
+  prepI = setInterval(function() {
+    left--;
+    if (left <= 0) { clearInterval(prepI); submitArgument(); }
+    document.getElementById('ds-timer').textContent = fT(left);
+    dsTick(left);
+    uR('ds-ring', left / tot);
+  }, 1000);
+  if (window.db) {
+    window.db.ref('rooms/' + currentRoom + '/arguments').on('value', function(s) {
+      var a = s.val() || {};
+      var opp = myRole === 'defense' ? 'accusation' : 'defense';
+      if (a[opp]) { var st = document.getElementById('ds-opp-status'); st.style.display = 'block'; st.textContent = '● Adversaire a soumis !'; }
+      if (a.defense) { document.getElementById('dv-def-arg').textContent = a.defense.text; document.getElementById('dv-def-name').textContent = a.defense.name || 'Défense'; }
+      if (a.accusation) { document.getElementById('dv-acc-arg').textContent = a.accusation.text; document.getElementById('dv-acc-name').textContent = a.accusation.name || 'Accusation'; }
+    });
+  }
+}
+
+function submitArgument() {
+  if (!me.onboarded) { submitOnboarding(); return; }
+  clearInterval(prepI);
+  var raw = document.getElementById('ds-arg').value.trim();
+  if (!raw && typeof defaultArgText === 'function') raw = defaultArgText();
+  var t = cleanMsg(raw || '(vide)');
+  me.duels = (me.duels || 0) + 1;
+  saveSession();
+  if (window.db) {
+    window.db.ref('rooms/' + currentRoom + '/arguments/' + myRole).set({ text: t, uid: myUid, name: me.name || '', ts: Date.now() });
+    window.db.ref('users/' + myUid + '/duels').set(me.duels);
+    window.db.ref('rooms/' + currentRoom + '/arguments').once('value', function(s) {
+      var a = s.val();
+      if (a && a.defense && a.accusation) {
+        var c = CASES[curCase] || {};
+        window.db.ref('public-duels/' + currentRoom).set({ caseName: c.n || '', caseType: c.t || '', question: c.q || '', defense: a.defense, accusation: a.accusation, publishedAt: Date.now(), voteEnds: Date.now() + (c.vd || 10800000) });
+      }
+    });
+  }
+  document.getElementById('dv-name').textContent = (CASES[curCase] || {}).n || '';
+  dsJudging(function(){
+    go('duel-vote');
+    updateDuelVoteActions();
+    listenVerdictGauge();
+    if(typeof showGuestBanner==='function') showGuestBanner();
+  });
+}
+
+function vote(side) {
+  if (!window.db) return;
+  window.db.ref('public-duels/' + currentRoom + '/votes/' + myUid).set({ side: side });
+  document.getElementById('dv-buttons').style.display = 'none';
+  document.getElementById('dv-voted').style.display = 'block';
+}
+
+function selectJudgeVerdict(v) {
+  judgeChoice = v;
+  document.getElementById('jm-btn-nc').style.borderColor = v === 'NON COUPABLE' ? '#4ECB71' : 'rgba(78, 203, 113, 0.2)';
+  document.getElementById('jm-btn-nc').style.background = v === 'NON COUPABLE' ? 'rgba(78, 203, 113, 0.1)' : 'transparent';
+  document.getElementById('jm-btn-c').style.borderColor = v === 'COUPABLE' ? '#FF4757' : 'rgba(255, 71, 87, 0.2)';
+  document.getElementById('jm-btn-c').style.background = v === 'COUPABLE' ? 'rgba(255, 71, 87, 0.1)' : 'transparent';
+}
+
+function judgeDecision() {
+  clearInterval(judgeI);
+  if (!judgeChoice) { alert('Choisissez Coupable ou Non coupable'); return; }
+  var motiv = document.getElementById('jm-motiv').value.trim();
+  if (!motiv || motiv.length < 20) { alert('Motivation trop courte (20 car. min)'); return; }
+  var c = CASES[curCase];
+  waitDb(function() {
+    window.db.ref('public-duels/' + curCase + '_judge_' + myUid).set({
+      caseName: c.n, caseType: c.t, question: c.q,
+      defense: { text: c.bd || '', name: 'Défense', uid: 'sys' },
+      accusation: { text: c.ba || '', name: 'Accusation', uid: 'sys' },
+      result: { decision: judgeChoice, motivation: motiv, judge: me.name, judgedAt: Date.now() },
+      publishedAt: Date.now()
+    });
+  });
+  me.duels = (me.duels || 0) + 1;
+  localStorage.setItem('judged_' + curCase, '1');
+  saveSession();
+  judgeChoice = '';
+  go('home');
+  buildHome();
+}
+
+function doSignup() {
+  var n = document.getElementById('su-n').value.trim();
+  var e = document.getElementById('su-e').value.trim();
+  var p = document.getElementById('su-p').value;
+  var cab = document.getElementById('su-cab').value.trim();
+  var code = document.getElementById('su-cabcode').value.trim().toUpperCase();
+  var err = document.getElementById('su-err');
+  if (!n || !e || p.length < 6) { err.style.display = 'block'; err.textContent = 'Renseignez pseudo, e-mail et un mot de passe de 6 caractères minimum.'; err.style.color = '#C01B2D'; return; }
+  setUid(e);
+  me.name = n; me.email = e; me.wins = 0; me.duels = 0;
+  if (code) {
+    err.style.display = 'block'; err.textContent = 'Recherche du cabinet...'; err.style.color = '#C2410C';
+    waitDb(function() {
+      window.db.ref('cabinets').orderByChild('code').equalTo(code).once('value', function(snap) {
+        var cabs = snap.val();
+        if (!cabs) { err.textContent = 'Code de cabinet introuvable. Vérifiez-le ou laissez le champ vide.'; err.style.color = '#C01B2D'; return; }
+        var cid = Object.keys(cabs)[0];
+        var cb = cabs[cid];
+        if (cb.members && Object.keys(cb.members).length >= 5) { err.textContent = 'Ce cabinet est complet (5 membres maximum).'; err.style.color = '#C01B2D'; return; }
+        me.cabId = cid; me.cabName = cb.name; me.cabCode = cb.code;
+        window.db.ref('cabinets/' + cid + '/members/' + myUid).set({ name: n, joined: Date.now() });
+        window.db.ref('users/' + myUid).set({ name: n, email: e, password: hashPwd(p), wins: 0, duels: 0, cabId: cid, cabName: cb.name, cabCode: cb.code, joined: Date.now() });
+        err.style.display = 'none'; saveSession(); afterSignup();
+      });
+    });
+    return;
+  }
+  var cc = genCode();
+  var cn = cab || n + ' & associé';
+  me.cabCode = cc; me.cabName = cn; me.cabId = myUid;
+  saveSession();
+  waitDb(function() {
+    var mbrs = {}; mbrs[myUid] = { name: n, joined: Date.now() };
+    window.db.ref('cabinets/' + myUid).set({ name: cn, code: cc, owner: myUid, members: mbrs });
+    window.db.ref('users/' + myUid).set({ name: n, email: e, password: hashPwd(p), wins: 0, duels: 0, cabId: myUid, cabName: cn, cabCode: cc, joined: Date.now() });
+  });
+  err.style.display = 'none';
+  afterSignup();
+}
+
+
+// Après inscription : conversion invité -> home direct, sinon onboarding
+function afterSignup() {
+  if (window.convertingGuest) {
+    window.convertingGuest = false;
+    me.onboarded = true;
+    saveSession();
+    if (window.db) {
+      if (me.clientId) window.db.ref('users/' + myUid + '/clientId').set(me.clientId);
+      if (me.clientName) window.db.ref('users/' + myUid + '/clientName').set(me.clientName);
+    }
+    buildHome(); buildProfile();
+    go('home');
+  } else {
+    buildClientSelect(); go('client-select');
+  }
+}
+
+function doLogin() {
+  var e = document.getElementById('li-e').value.trim();
+  var p = document.getElementById('li-p').value;
+  var err = document.getElementById('li-err');
+  if (!e || p.length < 6) { err.style.display = 'block'; err.textContent = 'Entrez votre e-mail et votre mot de passe (6 caractères minimum).'; err.style.color = '#C01B2D'; return; }
+  setUid(e);
+  var ls = localStorage.getItem('dbrief_user');
+  if (ls) {
+    try {
+      var u = JSON.parse(ls);
+      if (u.email === e) { Object.assign(me, u); if (u.uid) myUid = u.uid; buildHome(); buildProfile(); saveSession(); if (urlRoom) handleUrlRoom(); else go('home'); return; }
+    } catch(ex) {}
+  }
+  if (!window.db) {
+    err.style.display = 'block'; err.textContent = 'Chargement...'; err.style.color = '#C2410C';
+    var retries = 0;
+    var waitDbI = setInterval(function() {
+      retries++;
+      if (window.db) { clearInterval(waitDbI); tryFirebaseLogin(e, p, err); }
+      else if (retries > 30) { clearInterval(waitDbI); err.textContent = 'Réseau indisponible. Réessayez dans un instant.'; err.style.color = '#C01B2D'; }
+    }, 500);
+    return;
+  }
+  tryFirebaseLogin(e, p, err);
+}
+
+function tryFirebaseLogin(e, p, err) {
+  err.style.display = 'block'; err.textContent = 'Connexion...'; err.style.color = '#C2410C';
+  window.db.ref('users/' + myUid).once('value', function(snap) {
+    var d = snap.val();
+    if (d && d.email) {
+      if (d.password && d.password !== hashPwd(p)) { err.textContent = 'Mot de passe incorrect. Réessayez.'; err.style.color = '#C01B2D'; return; }
+      me.name = d.name || ''; me.email = d.email; me.wins = d.wins || 0; me.duels = d.duels || 0;
+      me.cabId = d.cabId || ''; me.cabName = d.cabName || ''; me.cabCode = d.cabCode || '';
+      me.favSeries = d.favSeries || []; me.onboarded = true;
+      err.style.display = 'none'; buildHome(); buildProfile(); saveSession();
+      if (urlRoom) handleUrlRoom(); else go('home');
+    } else {
+      window.db.ref('users').orderByChild('email').equalTo(e).once('value', function(snap2) {
+        var all = snap2.val();
+        if (all) {
+          var uid2 = Object.keys(all)[0]; var d2 = all[uid2];
+          if (d2.password && d2.password !== hashPwd(p)) { err.textContent = 'Mot de passe incorrect. Réessayez.'; err.style.color = '#C01B2D'; return; }
+          myUid = uid2; me.name = d2.name || ''; me.email = d2.email; me.wins = d2.wins || 0; me.duels = d2.duels || 0;
+          me.cabId = d2.cabId || ''; me.cabName = d2.cabName || ''; me.cabCode = d2.cabCode || '';
+          me.favSeries = d2.favSeries || []; me.onboarded = true;
+          err.style.display = 'none'; buildHome(); buildProfile(); saveSession();
+          if (urlRoom) handleUrlRoom(); else go('home');
+        } else { err.textContent = 'Aucun compte avec cet e-mail.'; err.style.color = '#C01B2D'; }
+      });
+    }
+  });
+}
+
+
+
+function syncUnlocks() {
+  if (!me.clientId) { if (!me.clients) me.clients = []; return; }
+  if (!me.clients || !me.clients.length) { me.clients = [me.clientId]; }
+  if (me.clients.indexOf(me.clientId) === -1) { me.clients.unshift(me.clientId); }
+  var duels = me.duels || 0;
+  var target = Math.min(CLIENTS.length, 1 + Math.floor(duels / 3));
+  for (var i = 0; i < CLIENTS.length && me.clients.length < target; i++) {
+    if (me.clients.indexOf(CLIENTS[i].id) === -1) { me.clients.push(CLIENTS[i].id); }
+  }
+  saveSession();
+}
+
+function buildClientCollection() {
+  syncUnlocks();
+  var duels = me.duels || 0;
+  var unlockedCount = (me.clients || []).length;
+  var grid = document.getElementById('p-clients-grid');
+  if (grid) {
+    grid.innerHTML = '';
+    CLIENTS.forEach(function(c) {
+      var unlocked = (me.clients || []).indexOf(c.id) > -1;
+      var active = (c.id === me.clientId);
+      var el = document.createElement('div');
+      el.style.cssText = 'width:62px;min-height:44px;text-align:center;cursor:' + (unlocked ? 'pointer' : 'default') + ';';
+      if (unlocked) { el.onclick = (function(id){ return function(){ setClient(id); }; })(c.id); }
+      var ring = active ? 'box-shadow:0 0 0 3px #C2410C;' : (unlocked ? '' : 'filter:grayscale(1);');
+      el.innerHTML =
+        '<div style="width:48px;height:48px;border-radius:50%;margin:0 auto 5px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:900;color:#fff;background:linear-gradient(135deg,' + c.c1 + ',' + c.c2 + ');' + ring + '">' + (unlocked ? c.name.substring(0, 2).toUpperCase() : '\uD83D\uDD12') + '</div>' +
+        '<div style="font-size:11px;font-weight:700;color:' + (active ? '#C2410C' : '#3A3A4A') + ';">' + (unlocked ? c.name : '???') + '</div>';
+      grid.appendChild(el);
+    });
+  }
+  var dc = document.getElementById('p-duels-count');
+  if (dc) dc.textContent = duels;
+  var nb = document.getElementById('p-next-bar');
+  var nt = document.getElementById('p-next-text');
+  if (unlockedCount >= CLIENTS.length) {
+    if (nb) nb.style.width = '100%';
+    if (nt) nt.textContent = 'Tous vos clients sont débloqués';
+  } else {
+    var into = duels % 3;
+    if (nb) nb.style.width = Math.round(into / 3 * 100) + '%';
+    var rem = 3 - into;
+    if (nt) nt.textContent = 'Prochain client dans ' + rem + ' affaire' + (rem > 1 ? 's' : '');
+  }
+}
+
+function setClient(id) {
+  if (!me.clients || me.clients.indexOf(id) === -1) return;
+  var c = CLIENTS.filter(function(x){ return x.id === id; })[0];
+  if (!c) return;
+  me.clientId = c.id;
+  me.clientName = c.name;
+  saveSession();
+  if (window.db && me.email) {
+    window.db.ref('users/' + myUid + '/clientId').set(c.id);
+    window.db.ref('users/' + myUid + '/clientName').set(c.name);
+  }
+  buildHome();
+  buildProfile();
+}
+
+var RANKS = [
+  { n: 'Stagiaire', w: 0 }, { n: 'Avocat', w: 1 }, { n: 'Plaideur', w: 3 },
+  { n: 'Ténor', w: 7 }, { n: 'Maître', w: 15 }, { n: 'Bâtonnier', w: 30 }
+];
+
+function profStats() {
+  var solved = profSolved();
+  var streak = me.streak || 0, best = Math.max(me.bestStreak || 0, streak);
+  var started = 0, maxc = 0;
+  CLIENTS.forEach(function(c) { var d = enqProg(c.id); if (d > 0) started++; if (d > maxc) maxc = d; });
+  return { solved: solved, streak: streak, best: best, started: started, maxc: maxc };
+}
+
+function profAchievements() {
+  var st = profStats();
+  return [
+    { t: 'Premier dossier', d: 'Résoudre 1 dossier', v: st.solved, m: 1 },
+    { t: 'Sans faute', d: 'Un dossier du premier coup', v: st.best, m: 1 },
+    { t: 'Habitué', d: 'Résoudre 5 dossiers', v: st.solved, m: 5 },
+    { t: 'Série de 3', d: '3 dossiers sans erreur de suite', v: st.best, m: 3 },
+    { t: 'Collectionneur', d: 'Ouvrir 3 clients', v: st.started, m: 3 },
+    { t: 'Dix dossiers', d: 'Résoudre 10 dossiers', v: st.solved, m: 10 },
+    { t: 'Série de 5', d: '5 dossiers sans erreur de suite', v: st.best, m: 5 },
+    { t: 'Client acquitté', d: 'Résoudre les 4 dossiers d\'un client', v: st.maxc, m: ENQ_LEVELS },
+    { t: 'Vétéran', d: 'Résoudre 25 dossiers', v: st.solved, m: 25 }
+  ];
+}
+
+function profTile(p) {
+  var done = p.v >= p.m, v = Math.min(p.v, p.m), pct = Math.round(v / p.m * 100);
+  var el = document.createElement('div');
+  el.style.cssText = 'padding:14px;border-radius:16px;min-height:44px;background:' + (done ? '#FFFFFF' : '#F4F4F8') + ';border:' + (done ? '2px solid #15803D' : '1px solid #DADAE3') + ';';
+  el.innerHTML = '<div style="font-size:15px;font-weight:900;color:' + (done ? '#15803D' : '#14141F') + ';">' + (done ? '✓ ' : '🔒 ') + p.t + '</div>' +
+    '<div style="font-size:13px;font-weight:600;color:#3A3A4A;margin:4px 0 10px;">' + p.d + '</div>' +
+    '<div style="height:7px;border-radius:4px;background:#DADAE3;overflow:hidden;"><div style="height:100%;width:' + pct + '%;background:' + (done ? '#15803D' : '#C2410C') + ';border-radius:4px;"></div></div>' +
+    '<div style="font-size:13px;font-weight:800;color:#14141F;margin-top:6px;">' + (done ? 'Obtenu' : v + ' / ' + p.m) + '</div>';
+  return el;
+}
+
+function profProgress() {
+  var grid = document.getElementById('p-ach');
+  var all = profAchievements(), done = 0;
+  if (grid) grid.innerHTML = '';
+  all.forEach(function(a) { if (a.v >= a.m) done++; if (grid) grid.appendChild(profTile(a)); });
+  var ac = document.getElementById('p-ach-count');
+  if (ac) ac.textContent = done + ' / ' + all.length;
+  // clients
+  var cg = document.getElementById('p-clients-grid');
+  if (cg) {
+    var h = '';
+    CLIENTS.forEach(function(c) {
+      var d = enqProg(c.id);
+      h += '<div onclick="startEnquete(\'' + c.id + '\')" style="width:calc(25% - 8px);text-align:center;cursor:pointer;">'
+        + avatarImg(c.id, 56, 'margin:0 auto;' + (d >= ENQ_LEVELS ? 'box-shadow:0 0 0 3px #15803D;' : (c.id === me.clientId ? 'box-shadow:0 0 0 3px #C2410C;' : '')))
+        + '<div style="font-size:12px;font-weight:800;color:#14141F;margin-top:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + c.name + '</div>'
+        + '<div style="font-size:12px;font-weight:800;color:' + (d >= ENQ_LEVELS ? '#15803D' : '#3A3A4A') + ';">' + d + '/' + ENQ_LEVELS + '</div></div>';
+    });
+    cg.innerHTML = h;
+  }
+  var cur = me.clientId || 'ghost', dc = enqProg(cur), left = ENQ_LEVELS - dc;
+  var nb = document.getElementById('p-next-bar'), nt = document.getElementById('p-next-text');
+  if (nb) nb.style.width = Math.round(dc / ENQ_LEVELS * 100) + '%';
+  if (nt) nt.textContent = left <= 0 ? 'Client acquitté. Choisissez-en un autre !' : 'Prochain client acquitté dans ' + left + ' dossier' + (left > 1 ? 's' : '');
+  var cc = document.getElementById('p-clients-count');
+  if (cc) { var started = profStats().started; cc.textContent = started + ' / ' + CLIENTS.length + ' ouverts'; }
+}
+
+function profAgo(ts) {
+  if (!ts) return '';
+  var m = Math.floor((Date.now() - ts) / 60000);
+  if (m < 1) return "à l'instant";
+  if (m < 60) return 'il y a ' + m + ' min';
+  var h = Math.floor(m / 60);
+  if (h < 24) return 'il y a ' + h + ' h';
+  var d = Math.floor(h / 24);
+  return d === 1 ? 'hier' : 'il y a ' + d + ' j';
+}
+
+function profSolved() {
+  var n = 0;
+  if (me.prog) { Object.keys(me.prog).forEach(function(k) { n += Math.min(me.prog[k] || 0, ENQ_LEVELS); }); }
+  return n;
+}
+
+function buildProfile() {
+  var nm = me.name || '?';
+  var ini = nm.substring(0, 2).toUpperCase();
+  var solved = profSolved();
+  document.getElementById('p-name').textContent = nm;
+  document.getElementById('p-avatar').textContent = ini;
+  document.getElementById('p-mem').textContent = ini;
+  document.getElementById('p-memn').textContent = nm;
+  document.getElementById('p-cab').textContent = me.cabName || ('Cabinet ' + nm);
+  document.getElementById('p-cabw').textContent = solved + (solved > 1 ? ' victoires collectives' : ' victoire collective');
+  var clEl = document.getElementById('p-client');
+  if (clEl) clEl.textContent = me.clientName ? 'Avocat de ' + me.clientName : '';
+  var streak = me.streak || 0;
+  document.getElementById('p-w').textContent = solved;
+  document.getElementById('p-streak').textContent = streak;
+  document.getElementById('p-best').textContent = Math.max(me.bestStreak || 0, streak);
+  profProgress();
+  var ph = document.getElementById('p-history');
+  var rows = [];
+  CLIENTS.forEach(function(c) {
+    var d = enqProg(c.id), i;
+    for (i = d - 1; i >= 0; i--) {
+      var x = enqGet(c.id, i);
+      if (x) rows.push({ c: c, lvl: i, t: x.titre });
+    }
+  });
+  if (!rows.length) {
+    ph.innerHTML = '<div style="padding:16px;background:#F4F4F8;border:1px solid #DADAE3;border-radius:16px;font-size:15px;font-weight:600;color:#3A3A4A;">Aucun dossier résolu pour l\'instant. Trouvez votre premier vice de procédure.</div>';
+    return;
+  }
+  var h = '';
+  rows.slice(0, 20).forEach(function(r) {
+    h += '<div style="position:relative;display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:64px;padding:14px 16px 14px 22px;margin-bottom:10px;background:#F4F4F8;border:1px solid #DADAE3;border-radius:16px;">'
+      + '<div style="position:absolute;left:0;top:10px;bottom:10px;width:5px;border-radius:3px;background:#15803D;"></div>'
+      + '<div style="min-width:0;"><div style="font-size:16px;font-weight:900;color:#14141F;">' + vdEsc(r.c.name) + ' · ' + vdEsc(r.t) + '</div>'
+      + '<div style="font-size:13px;font-weight:600;color:#3A3A4A;margin-top:2px;">Niveau ' + (r.lvl + 1) + ' sur ' + ENQ_LEVELS + '</div></div>'
+      + '<div style="font-size:14px;font-weight:800;color:#15803D;white-space:nowrap;">Résolu ✓</div></div>';
+  });
+  ph.innerHTML = h;
+}
+
+function editName() {
+  var v = window.prompt('Votre pseudo', me.name || '');
+  if (v === null) return;
+  v = String(v).replace(/^\s+|\s+$/g, '').substring(0, 20);
+  if (!v) return;
+  me.name = v;
+  saveSession();
+  if (window.db) { try { window.db.ref('users/' + myUid + '/name').set(v); } catch(e) {} }
+  buildProfile();
+}
+
+function loadProfile() {
+  if (!window.db) return;
+  window.db.ref('users/' + myUid).once('value', function(s) {
+    var d = s.val();
+    if (!d) return;
+    me.cabName = d.cabName || me.cabName; me.cabCode = d.cabCode || me.cabCode; me.cabId = d.cabId || me.cabId;
+    if (d.prog) {
+      if (!me.prog) me.prog = {};
+      Object.keys(d.prog).forEach(function(k) { if ((d.prog[k] || 0) > (me.prog[k] || 0)) me.prog[k] = d.prog[k]; });
+      saveSession();
+    }
+    if (d.deco) {
+      var ds = decoState();
+      if (d.deco.s) { Object.keys(d.deco.s).forEach(function(k) { if (d.deco.s[k]) ds.s[k] = 1; }); }
+      if ((d.deco.q || 0) > (ds.q || 0)) ds.q = d.deco.q;
+      if (d.deco.g) { Object.keys(d.deco.g).forEach(function(k) { if ((d.deco.g[k] || 0) > (ds.g[k] || 0)) ds.g[k] = d.deco.g[k]; }); }
+      saveSession();
+    }
+    if (d.mm) {
+      var ms = mmState();
+      if (d.mm.s) { Object.keys(d.mm.s).forEach(function(k) { if (d.mm.s[k]) ms.s[k] = 1; }); }
+      if ((d.mm.n || 0) > (ms.n || 0)) ms.n = d.mm.n;
+      if ((d.mm.ok || 0) > (ms.ok || 0)) ms.ok = d.mm.ok;
+      saveSession();
+    }
+    buildProfile();
+  });
+}
+function logout() {
+  localStorage.removeItem('dbrief_user');
+  me = { name:'', email:'', wins:0, duels:0, cabId:'', cabName:'', cabCode:'', favSeries:[], onboarded:false };
+  myUid = 'u' + Math.random().toString(36).substr(2, 9);
+  go('splash');
+}
+
+function vdEsc(t) {
+  return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function vdAgo(ts) {
+  var m = Math.floor((Date.now() - (ts || 0)) / 60000);
+  if (m < 1) return "à l'instant";
+  if (m < 60) return 'il y a ' + m + ' min';
+  if (m < 1440) return 'il y a ' + Math.floor(m / 60) + ' h';
+  return 'il y a ' + Math.floor(m / 1440) + ' j';
+}
+function vdSide(label, color, p) {
+  var name = (p && p.name) ? vdEsc(p.name) : '—';
+  var txt = (p && p.text) ? vdEsc(p.text) : '';
+  return '<div style="flex:1;min-width:0;padding:12px;background:#F4F4F8;border:1px solid #DADAE3;border-radius:14px;">'
+    + '<div style="font-size:11px;font-weight:800;color:' + color + ';letter-spacing:1.5px;margin-bottom:2px;">' + label + '</div>'
+    + '<div style="font-size:15px;font-weight:900;color:#14141F;margin-bottom:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + name + '</div>'
+    + (txt ? '<div style="font-size:13px;color:#3A3A4A;line-height:1.45;max-height:58px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;">' + txt + '</div>' : '')
+    + '</div>';
+}
+function loadPublicDuels() {
+  if (!window.db) return;
+  window.db.ref('public-duels').orderByChild('publishedAt').limitToLast(30).on('value', function(s) {
+    var d = s.val(), feed = document.getElementById('vd-feed');
+    if (!feed) return;
+    feed.innerHTML = '';
+    var emptyHtml = '<div style="text-align:center;padding:48px 28px;">'
+      + '<div style="font-size:44px;line-height:1;margin-bottom:14px;">⚖️</div>'
+      + '<div style="font-size:20px;font-weight:900;color:#14141F;margin-bottom:8px;line-height:1.2;">Aucun verdict pour l\'instant</div>'
+      + '<div style="font-size:14px;color:#3A3A4A;line-height:1.5;margin-bottom:22px;">Les duels publics apparaissent ici. Lance le premier et laisse le public trancher.</div>'
+      + '<button type="button" onclick="switchTab(\'home\')" style="min-height:52px;padding:0 30px;border:none;border-radius:16px;background:linear-gradient(90deg,#C2410C,#C8480E);color:#fff;font-family:Outfit,sans-serif;font-size:16px;font-weight:800;cursor:pointer;">Lancer un duel</button>'
+      + '</div>';
+    if (!d) { feed.innerHTML = emptyHtml; return; }
+    var shown = 0;
+    Object.keys(d).reverse().forEach(function(k) {
+      var v = d[k];
+      if (!v || !v.publishedAt) return;
+      var cKey = k.split('_')[0];
+      var validCase = false;
+      for (var ck in CASES) { if (v.caseName === CASES[ck].n || ck === cKey) { validCase = true; break; } }
+      if (!validCase) return;
+      shown++;
+      var votes = v.votes ? Object.keys(v.votes).length : 0;
+      var rem = v.voteEnds ? v.voteEnds - Date.now() : 0;
+      var isLive = rem > 0 && !(v.result && v.result.decision);
+      var defVotes = 0, accVotes = 0;
+      if (v.votes) { Object.keys(v.votes).forEach(function(uid) { if (v.votes[uid] && v.votes[uid].side === 'defense') defVotes++; else accVotes++; }); }
+      var total = defVotes + accVotes || 1;
+      var defPct = Math.round(defVotes / total * 100);
+      var accPct = 100 - defPct;
+      var cid = cKey.replace(/[^a-zA-Z0-9_]/g, '');
+      var card = document.createElement('div');
+      card.style.cssText = 'margin:0 16px 14px;padding:16px;border:1px solid #DADAE3;border-radius:20px;background:#FFFFFF;';
+      var html = '';
+      html += '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;"><span style="font-size:11px;font-weight:800;color:#C2410C;letter-spacing:1.5px;">' + vdEsc((v.caseType || '').toUpperCase()) + '</span>';
+      html += isLive
+        ? '<span style="font-size:11px;font-weight:800;color:#C2410C;">Vote ouvert</span>'
+        : '<span style="font-size:12px;color:#4A4A5A;">' + vdAgo(v.publishedAt) + '</span>';
+      html += '</div>';
+      html += '<div style="font-size:20px;font-weight:900;color:#14141F;margin-bottom:12px;line-height:1.15;">' + vdEsc(v.caseName || '') + '</div>';
+      html += '<div style="display:flex;gap:8px;margin-bottom:12px;">' + vdSide('DÉFENSE', '#15803D', v.defense) + vdSide('ACCUSATION', '#C01B2D', v.accusation) + '</div>';
+      if (votes > 0) {
+        html += '<div style="display:flex;height:8px;border-radius:4px;overflow:hidden;margin-bottom:6px;background:#DADAE3;"><div style="width:' + defPct + '%;background:#15803D;"></div><div style="width:' + accPct + '%;background:#C01B2D;"></div></div>'
+          + '<div style="display:flex;justify-content:space-between;font-size:13px;font-weight:800;margin-bottom:12px;"><span style="color:#15803D;">' + defPct + '% Défense</span><span style="color:#4A4A5A;font-weight:700;">' + votes + ' vote' + (votes > 1 ? 's' : '') + '</span><span style="color:#C01B2D;">' + accPct + '% Accusation</span></div>';
+      }
+      if (v.result && v.result.decision) {
+        var guilty = v.result.decision === 'COUPABLE';
+        html += '<div style="display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:14px;background:#F4F4F8;border:1px solid #DADAE3;font-size:18px;font-weight:900;letter-spacing:2px;color:' + (guilty ? '#C01B2D' : '#15803D') + ';">' + vdEsc(v.result.decision) + '</div>';
+      } else if (isLive) {
+        html += '<button type="button" onclick="spectateDuel(\'' + vdEsc(k) + '\',\'' + cid + '\')" style="width:100%;min-height:48px;border:none;border-radius:14px;background:linear-gradient(90deg,#C2410C,#C8480E);color:#fff;font-family:Outfit,sans-serif;font-size:16px;font-weight:800;cursor:pointer;">Voter maintenant</button>';
+      }
+      card.innerHTML = html;
+      feed.appendChild(card);
+    });
+    if (!shown) feed.innerHTML = emptyHtml;
+    feed.style.paddingBottom = '90px';
+  });
+}
+
+function loadLiveDuels(){
+  if (!window.db) return;
+  if (window._liveListRef) { try { window._liveListRef.off(); } catch(e){} }
+  window._liveListRef = window.db.ref('live-duels').limitToLast(20);
+  window._liveListRef.on('value', function(s){
+    var d = s.val() || {}, keys = Object.keys(d), now = Date.now(), shown = 0, html = '';
+    for (var i = keys.length - 1; i >= 0; i--){
+      var k = keys[i], v = d[k];
+      if (!v || !v.startedAt || (now - v.startedAt) > 8 * 60000) continue;
+      shown++;
+      var cid = (v.caseId || '').replace(/[^a-zA-Z0-9_]/g, '');
+      html += '<div onclick="spectateDuel(\'' + k + '\',\'' + cid + '\')" style="margin:0 16px 12px;padding:16px;border-radius:20px;background:#F4F4F8;border:1.5px solid #C2410C;cursor:pointer;">'
+        + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><span style="font-size:11px;font-weight:800;letter-spacing:1.5px;color:#C2410C;">' + vdEsc((v.caseType || '').toUpperCase()) + '</span><span style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:800;color:#C01B2D;"><span style="width:8px;height:8px;border-radius:50%;background:#C01B2D;display:inline-block;animation:pulse 1.5s infinite;"></span>EN DIRECT</span></div>'
+        + '<div style="font-size:18px;font-weight:900;color:#14141F;margin-bottom:10px;line-height:1.15;">' + vdEsc(v.caseName || '') + '</div>'
+        + '<div style="display:flex;align-items:center;gap:8px;font-size:14px;font-weight:800;margin-bottom:12px;"><span style="color:#15803D;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + vdEsc(v.defName || 'Défense') + '</span><span style="color:#4A4A5A;font-size:12px;">VS</span><span style="color:#C01B2D;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + vdEsc(v.accName || 'Accusation') + '</span></div>'
+        + '<div style="display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:14px;background:linear-gradient(90deg,#C2410C,#C8480E);color:#fff;font-size:16px;font-weight:800;">Regarder et voter</div>'
+        + '</div>';
+    }
+    var box = document.getElementById('live-list');
+    if (box) box.innerHTML = shown > 0 ? ('<div style="padding:8px 24px 10px;font-size:12px;font-weight:800;letter-spacing:2px;color:#14141F;">EN DIRECT MAINTENANT</div>' + html) : '';
+    var hb = document.getElementById('home-live');
+    if (hb){ hb.style.display = shown > 0 ? 'flex' : 'none'; var ht = document.getElementById('home-live-txt'); if (ht) ht.textContent = shown > 1 ? (shown + ' duels en direct') : 'Un duel en direct — regarde'; }
+  });
+}
+
+function loadFeed() {
+  if (!window.db) return;
+  var fb = document.getElementById('feed-banner');
+  if (!fb) return;
+  window.db.ref('public-duels').orderByChild('publishedAt').limitToLast(10).once('value', function(s) {
+    var d = s.val();
+    fb.innerHTML = '';
+    if (!d) return;
+    Object.keys(d).reverse().forEach(function(k) {
+      var v = d[k];
+      if (!v.result) return;
+      var fi = document.createElement('div');
+      fi.className = 'feed-item';
+      fi.onclick = function() { switchTab('verdicts'); };
+      var ago = Math.floor((Date.now() - (v.publishedAt || 0)) / 60000);
+      var timeStr = ago < 60 ? ago + 'min' : Math.floor(ago / 60) + 'h';
+      fi.innerHTML = '<div style="font-size:12px;font-weight:800">' + (v.caseName || '') + '</div><div style="font-size:14px;font-weight:900;color:' + (v.result.decision === 'COUPABLE' ? '#FF4757' : '#4ECB71') + '">' + v.result.decision + '</div><div style="font-size:10px;color:#3A3A4A">il y a ' + timeStr + '</div>';
+      fb.appendChild(fi);
+    });
+  });
+}
+
+function initMainApp() {
+  try {
+    var s = localStorage.getItem('dbrief_user');
+    if (s) {
+      try {
+        var u = JSON.parse(s);
+        if (u && u.name) {
+          Object.assign(me, u);
+          if (u.uid) myUid = u.uid;
+          if (window.firebaseLoaded) {
+            loadDuelDuJour(function() {
+              buildHome(); buildProfile();
+              if (typeof startPresence === 'function') startPresence();
+              if (!me.onboarded) { buildClientSelect(); go('client-select'); }
+              else go('home');
+            });
+          } else { go('splash'); }
+          return;
+        }
+      } catch(e) { console.log('Erreur de session :', e); }
+    }
+    go('splash');
+  } catch(e) { console.log('Erreur init :', e); go('splash'); }
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(function(err) { console.log('ServiceWorker registration failed: ', err); });
+  }
+}
+
+
+// ====================== ESPACE ADMIN ======================
+var ADMIN_HASH = "hbr2ezs";
+var adminAuthed = false;
+
+function getAdminState() {
+  var cases = {}, disabled = [];
+  try {
+    var ad = ADMIN_DATA || {};
+    var adc = ad.cases || {};
+    Object.keys(adc).forEach(function(k){ cases[k] = adc[k]; });
+    (ad.disabled || []).forEach(function(k){ if (disabled.indexOf(k) < 0) disabled.push(k); });
+  } catch(e) {}
+  try {
+    var lc = JSON.parse(localStorage.getItem('dbrief_admin_cases') || '{}');
+    Object.keys(lc).forEach(function(k){ cases[k] = lc[k]; });
+    var ld = JSON.parse(localStorage.getItem('dbrief_admin_disabled') || '[]');
+    ld.forEach(function(k){ if (disabled.indexOf(k) < 0) disabled.push(k); });
+  } catch(e) {}
+  return { cases: cases, disabled: disabled };
+}
+
+function applyAdminCases() {
+  var st = getAdminState();
+  Object.keys(st.cases).forEach(function(k){
+    var x = st.cases[k];
+    CASES[k] = { pt:120, wt:120, vd:10800000, n:x.n, t:x.t, q:(x.q||x.re||x.n), dos:(x.dos||x.q||x.re||''), bd:(x.bd||''), ba:(x.ba||''), jm:!!x.jm, re:(x.re||x.q||''), acc:(x.acc||''), def:(x.def||'') };
+  });
+  st.disabled.forEach(function(k){ if (CASES[k]) delete CASES[k]; });
+}
+
+function rebuildCases() {
+  CASES = {};
+  Object.keys(ALL_CASES).forEach(function(k){
+    CASES[k] = ALL_CASES[k];
+    if (CHARGES[k]) { CASES[k].re = CHARGES[k].re; CASES[k].acc = CHARGES[k].acc; CASES[k].def = CHARGES[k].def; }
+  });
+  applyAdminCases();
+  caseKeys = Object.keys(CASES);
+  allSeries = [];
+  caseKeys.forEach(function(k){ var t = CASES[k].t; if (allSeries.indexOf(t) === -1) allSeries.push(t); });
+  try { if (me && me.email) { buildHome(); } } catch(e) {}
+}
+
+function openAdminGate() {
+  var i = document.getElementById('admin-code-input'); if (i) i.value = '';
+  var e = document.getElementById('admin-gate-err'); if (e) e.textContent = '';
+  if (adminAuthed) { adminRender(); go('admin'); } else { go('admin-gate'); }
+}
+
+function adminCurrentHash() {
+  try { var h = localStorage.getItem('dbrief_admin_hash'); if (h) return h; } catch(e) {}
+  return ADMIN_HASH;
+}
+
+function adminLogin() {
+  var v = (document.getElementById('admin-code-input').value || '');
+  if (hashPwd(v) === adminCurrentHash()) {
+    adminAuthed = true;
+    adminRender();
+    go('admin');
+  } else {
+    var e = document.getElementById('admin-gate-err');
+    if (e) e.textContent = 'Code incorrect. Réessayez.';
+  }
+}
+
+function adminExit() {
+  try { window.location.hash = ''; } catch(e) {}
+  window.location.reload();
+}
+
+function adminChangeCode() {
+  var n = prompt('Nouveau code d\'acces (stocke sur cet appareil) :');
+  if (n && n.length >= 3) {
+    try { localStorage.setItem('dbrief_admin_hash', hashPwd(n)); alert('Code mis a jour sur cet appareil.'); } catch(e) {}
+  }
+}
+
+function setVal(id, v){ var e = document.getElementById(id); if (e) e.value = (v == null ? '' : v); }
+function getVal(id){ var e = document.getElementById(id); return e ? (e.value || '') : ''; }
+
+function adminRender() {
+  var st = getAdminState();
+  var list = document.getElementById('admin-list');
+  if (!list) return;
+  var union = {};
+  Object.keys(ALL_CASES).forEach(function(k){ union[k] = 1; });
+  Object.keys(st.cases).forEach(function(k){ union[k] = 1; });
+  var h = '';
+  Object.keys(union).forEach(function(k){
+    var isCustom = !!st.cases[k];
+    var isOff = st.disabled.indexOf(k) > -1;
+    var c = CASES[k] || ALL_CASES[k] || st.cases[k] || {};
+    var ch = CHARGES[k] || {};
+    var name = c.n || k;
+    var serie = c.t || '';
+    var acc = c.acc || ch.acc || '';
+    var def = c.def || ch.def || '';
+    h += '<div class="adm-row' + (isOff ? ' adm-off' : '') + '">';
+    h += '<div style="flex:1;min-width:0;">';
+    h += '<div class="adm-tag">' + serie + (isCustom ? ' \u2022 perso' : '') + (isOff ? ' \u2022 masquee' : '') + '</div>';
+    h += '<div class="adm-name">' + name + '</div>';
+    if (acc || def) h += '<div class="adm-sub">' + acc + ' accuse ' + def + '</div>';
+    h += '</div>';
+    h += '<div class="adm-btns">';
+    h += '<button class="adm-b" onclick="adminEditCase(\'' + k + '\')">Modifier</button>';
+    h += '<button class="adm-b" onclick="adminToggleDisable(\'' + k + '\')">' + (isOff ? 'Afficher' : 'Masquer') + '</button>';
+    if (isCustom) h += '<button class="adm-b adm-bd" onclick="adminDeleteCase(\'' + k + '\')">Suppr</button>';
+    h += '</div></div>';
+  });
+  list.innerHTML = h;
+  var f = document.getElementById('admin-form'); if (f) f.style.display = 'none';
+  var x = document.getElementById('admin-export'); if (x) x.style.display = 'none';
+}
+
+function adminNewCase() {
+  setVal('af-key',''); setVal('af-name',''); setVal('af-serie',''); setVal('af-acc',''); setVal('af-def','');
+  setVal('af-q',''); setVal('af-re',''); setVal('af-dos',''); setVal('af-bd',''); setVal('af-ba','');
+  var jm = document.getElementById('af-jm'); if (jm) jm.checked = false;
+  var t = document.getElementById('admin-form-title'); if (t) t.textContent = 'Nouvelle affaire';
+  document.getElementById('admin-form').style.display = 'block';
+  document.getElementById('admin-export').style.display = 'none';
+  document.getElementById('admin-form').scrollIntoView();
+}
+
+function adminEditCase(key) {
+  var st = getAdminState();
+  var c = st.cases[key] || CASES[key] || ALL_CASES[key] || {};
+  var ch = CHARGES[key] || {};
+  setVal('af-key', key);
+  setVal('af-name', c.n || '');
+  setVal('af-serie', c.t || '');
+  setVal('af-acc', c.acc || ch.acc || '');
+  setVal('af-def', c.def || ch.def || '');
+  setVal('af-q', c.q || '');
+  setVal('af-re', c.re || ch.re || '');
+  setVal('af-dos', c.dos || '');
+  setVal('af-bd', c.bd || '');
+  setVal('af-ba', c.ba || '');
+  var jm = document.getElementById('af-jm'); if (jm) jm.checked = !!c.jm;
+  var t = document.getElementById('admin-form-title'); if (t) t.textContent = 'Modifier : ' + (c.n || key);
+  document.getElementById('admin-form').style.display = 'block';
+  document.getElementById('admin-export').style.display = 'none';
+  document.getElementById('admin-form').scrollIntoView();
+}
+
+function adminSaveCase() {
+  var key = (getVal('af-key') || '').trim().replace(/[^a-zA-Z0-9_]/g, '');
+  if (!key) { key = 'perso_' + Date.now().toString(36); }
+  var obj = {
+    n: getVal('af-name').trim(), t: getVal('af-serie').trim(),
+    acc: getVal('af-acc').trim(), def: getVal('af-def').trim(),
+    q: getVal('af-q').trim(), re: getVal('af-re').trim(), dos: getVal('af-dos').trim(),
+    bd: getVal('af-bd').trim(), ba: getVal('af-ba').trim(),
+    jm: document.getElementById('af-jm').checked
+  };
+  if (!obj.n || !obj.t || !obj.re) { alert('Le nom, la serie et les faits reproches sont obligatoires.'); return; }
+  var lc = {}; try { lc = JSON.parse(localStorage.getItem('dbrief_admin_cases') || '{}'); } catch(e) {}
+  lc[key] = obj;
+  try { localStorage.setItem('dbrief_admin_cases', JSON.stringify(lc)); } catch(e) { alert('Erreur de sauvegarde.'); return; }
+  rebuildCases();
+  adminRender();
+  alert('Affaire enregistree. Apercu actif sur cet appareil.');
+}
+
+function adminDeleteCase(key) {
+  if (!confirm('Supprimer cette affaire personnalisee ?')) return;
+  var lc = {}; try { lc = JSON.parse(localStorage.getItem('dbrief_admin_cases') || '{}'); } catch(e) {}
+  if (lc[key]) { delete lc[key]; try { localStorage.setItem('dbrief_admin_cases', JSON.stringify(lc)); } catch(e) {} }
+  rebuildCases();
+  adminRender();
+}
+
+function adminToggleDisable(key) {
+  var ld = []; try { ld = JSON.parse(localStorage.getItem('dbrief_admin_disabled') || '[]'); } catch(e) {}
+  var i = ld.indexOf(key);
+  if (i > -1) { ld.splice(i, 1); } else { ld.push(key); }
+  try { localStorage.setItem('dbrief_admin_disabled', JSON.stringify(ld)); } catch(e) {}
+  rebuildCases();
+  adminRender();
+}
+
+function adminExport() {
+  var st = getAdminState();
+  var code = 'var ADMIN_DATA = ' + JSON.stringify({ cases: st.cases, disabled: st.disabled }) + ';';
+  var ta = document.getElementById('admin-export-text'); if (ta) ta.value = code;
+  document.getElementById('admin-export').style.display = 'block';
+  document.getElementById('admin-form').style.display = 'none';
+  document.getElementById('admin-export').scrollIntoView();
+}
+
+
+
+// =====================================================
+// DUEL EN DIRECT (tour par tour, synchronisé Firebase)
+// =====================================================
+var LD_ROUNDS = 3, LD_TURN = 120, LD_GRACE = 6;
+var ldTimer = null, ldRoles = null, ldActed = '', ldBot = '', ldDoneShown = false;
+var _myVote = null;
+
+function ldCardsFor(role){
+  var d = (typeof DUEL_ARGS !== 'undefined' && DUEL_ARGS[curCase]) ? DUEL_ARGS[curCase][(role === 'accusation') ? 'acc' : 'def'] : null;
+  return d || [];
+}
+function ldStrength(card, idx){
+  if (card && typeof card.q === 'number') return card.q;
+  if (card && card.reco) return 4.2;
+  return idx === 1 ? 3.5 : 3.1;
+}
+// Dérive tout l'état du duel à partir des coups joués (identique sur les 2 clients)
+function ldState(live){
+  live = live || {};
+  var moves = live.moves || {};
+  var order = ['accusation', 'defense']; // l'accusation ouvre, la défense répond
+  var g = 50, lastMove = null, lastTs = live.startedAt || 0;
+  var used = { accusation: [], defense: [] };
+  for (var r = 1; r <= LD_ROUNDS; r++){
+    var mr = moves[r] || {};
+    for (var oi = 0; oi < order.length; oi++){
+      var role = order[oi];
+      var mv = mr[role];
+      if (mv){
+        var sh = Math.round(((typeof mv.str === 'number' ? mv.str : 3) - 3) * 6);
+        g += (role === 'defense') ? sh : -sh;
+        if (g < 5) g = 5; if (g > 95) g = 95;
+        if (typeof mv.idx === 'number') used[role].push(mv.idx);
+        lastMove = { role: role, lab: mv.lab, text: mv.text, c: mv.c };
+        lastTs = mv.ts || lastTs;
+      } else {
+        return { phase: 'play', round: r, active: role, prevTs: lastTs || (live.startedAt || Date.now()), gauge: g, used: used, lastMove: lastMove, lastTs: lastTs };
+      }
+    }
+  }
+  return { phase: 'done', round: LD_ROUNDS, active: null, prevTs: lastTs, gauge: g, used: used, lastMove: lastMove, lastTs: lastTs };
+}
+
+function startLiveDuel(){
+  clearInterval(prepI);
+  if (!window.db || !currentRoom || !CASES[curCase]) { go('home'); return; }
+  ldResetUi(); ldDoneShown = false; ldActed = ''; ldBot = ''; window._live = null; window._specVotes = { def: 0, acc: 0 }; _myVote = null;
+  var c = CASES[curCase];
+  var cn = c.n.split(' vs ');
+  var ce = document.getElementById('ld-client'); if (ce) ce.textContent = (c.def || cn[0] || '');
+  var se = document.getElementById('ld-serie'); if (se) se.textContent = c.t || '';
+  var re = document.getElementById('ld-role');
+  if (re){ re.textContent = (myRole === 'defense') ? 'Vous : DÉFENSE' : "Vous : ACCUSATION"; re.style.color = (myRole === 'defense') ? '#C2410C' : '#6D28D9'; }
+  hideLiveVerdict();
+  go('live-duel');
+  // on n'a plus besoin du listener d'attente : on le détache
+  window.db.ref('rooms/' + currentRoom + '/roles').off('value');
+  window.db.ref('rooms/' + currentRoom + '/roles').once('value', function(s){ ldRoles = s.val() || {}; });
+  // démarre l'horloge commune (une seule fois)
+  var liveRef = window.db.ref('rooms/' + currentRoom + '/live');
+  liveRef.child('startedAt').transaction(function(cur){ return cur ? cur : Date.now(); });
+  if (window._ldRef) { try { window._ldRef.off(); } catch(e){} }
+  window._ldRef = liveRef;
+  window._ldRef.on('value', function(s){ window._live = s.val() || {}; ldRender(); });
+  ldAttachVotes();
+  clearInterval(ldTimer);
+  ldTimer = setInterval(ldTick, 300);
+  ldRender();
+}
+
+// ===== Mode spectateur : rejoindre un duel en cours pour voter =====
+function spectateDuel(room, caseId){
+  if (!window.db || !room) return;
+  if (typeof ldTimer !== 'undefined' && ldTimer) { clearInterval(ldTimer); ldTimer = null; }
+  if (window._ldRef) { try { window._ldRef.off(); } catch(e){} window._ldRef = null; }
+  if (window._ldVotesRef) { try { window._ldVotesRef.off(); } catch(e){} window._ldVotesRef = null; }
+  currentRoom = room; myRole = 'spectator';
+  ldResetUi(); ldDoneShown = false; window._live = null; window._specVotes = { def: 0, acc: 0 }; _myVote = null;
+  window.db.ref('rooms/' + room).once('value', function(s){
+    var rm = s.val() || {}, cs = (caseId && CASES[caseId]) ? caseId : (rm.caseId || '');
+    if (!cs || !CASES[cs]){ alert("Ce duel n'est plus disponible."); currentRoom = null; myRole = ''; switchTab('verdicts'); return; }
+    curCase = cs; ldRoles = rm.roles || {};
+    var c = CASES[cs];
+    var ce = document.getElementById('ld-client'); if (ce) ce.textContent = (c.def || c.n.split(' vs ')[0] || '');
+    var se = document.getElementById('ld-serie'); if (se) se.textContent = c.t || '';
+    var re = document.getElementById('ld-role'); if (re){ re.textContent = 'Vous regardez ce duel'; re.style.color = '#4A4A5A'; }
+    hideLiveVerdict();
+    go('live-duel');
+    window._ldRef = window.db.ref('rooms/' + room + '/live');
+    window._ldRef.on('value', function(s2){ window._live = s2.val() || {}; ldRender(); });
+    ldAttachVotes();
+    clearInterval(ldTimer);
+    ldTimer = setInterval(ldTick, 300);
+    ldRender();
+  });
+}
+
+function ldGaugePct(st){
+  var spec = window._specVotes || { def: 0, acc: 0 };
+  var net = (spec.def || 0) - (spec.acc || 0);
+  var g = Math.round((st.gauge || 50) + net * 4);
+  if (g < 5) g = 5; if (g > 95) g = 95;
+  return g;
+}
+function ldPaintGauge(){
+  var st = ldState(window._live || {});
+  var pct = ldGaugePct(st);
+  var f = document.getElementById('ld-fill'); if (f) f.style.width = pct + '%';
+  var mk = document.getElementById('ld-mark'); if (mk){
+    mk.style.left = pct + '%';
+    if (_ldPrevPct !== -1 && _ldPrevPct !== pct){ mk.className = 'ld-mark'; void mk.offsetWidth; mk.className = 'ld-mark bump'; }
+  }
+  _ldPrevPct = pct;
+  var gd = document.getElementById('ld-gd'); if (gd) gd.textContent = pct + '%';
+  var ga = document.getElementById('ld-ga'); if (ga) ga.textContent = (100 - pct) + '%';
+}
+function ldAttachVotes(){
+  if (!window.db || !currentRoom) return;
+  if (window._ldVotesRef) { try { window._ldVotesRef.off(); } catch(e){} }
+  window._ldVotesRef = window.db.ref('public-duels/' + currentRoom + '/votes');
+  window._ldVotesRef.on('value', function(s){
+    var v = s.val() || {}, ks = Object.keys(v), def = 0, acc = 0;
+    for (var i = 0; i < ks.length; i++){ if (v[ks[i]] && v[ks[i]].side === 'defense') def++; else acc++; }
+    window._specVotes = { def: def, acc: acc };
+    ldPaintGauge();
+    var sp = document.getElementById('ld-spec'); if (sp) sp.textContent = (def + acc) > 0 ? ((def + acc) + ' spectateur' + ((def + acc) > 1 ? 's' : '') + ' · ' + def + '-' + acc) : '';
+  });
+}
+function ldMarkVote(){
+  var d = document.getElementById('sv-def'), a = document.getElementById('sv-acc');
+  if (d) d.className = 'ld-vote def' + (_myVote === 'defense' ? ' on' : '');
+  if (a) a.className = 'ld-vote acc' + (_myVote === 'accusation' ? ' on' : '');
+}
+function spectatorVote(side){
+  if (!window.db || !currentRoom) return;
+  _myVote = side;
+  window.db.ref('public-duels/' + currentRoom + '/votes/' + myUid).set({ side: side, ts: Date.now() });
+  ldMarkVote();
+}
+var _ldKey = '', _ldRoundSeen = 0, _ldMoveKey = '', _ldSent = '', _ldTypeAt = 0, _ldTypSeen = { v: 0, at: 0 }, _ldTypHtml = '', _ldBannerT = null, _ldPrevPct = -1;
+function ldResetUi(){
+  _ldKey = ''; _ldRoundSeen = 0; _ldMoveKey = ''; _ldSent = ''; _ldTypeAt = 0; _ldTypSeen = { v: 0, at: 0 }; _ldTypHtml = ''; _ldPrevPct = -1;
+  if (_ldBannerT){ clearTimeout(_ldBannerT); _ldBannerT = null; }
+  var b = document.getElementById('ld-banner'); if (b) b.className = 'ld-banner';
+}
+function ldFmt(sec){ var m = Math.floor(sec / 60), s = sec % 60; return m + ':' + (s < 10 ? '0' : '') + s; }
+function ldCustomCount(){
+  var t = document.getElementById('ld-custom'), c = document.getElementById('ld-custom-count');
+  if (!t) return;
+  var n = t.value.length;
+  if (c){
+    c.textContent = n + '/300';
+    c.className = 'ld-count' + (n >= 300 ? ' max' : (n >= 260 ? ' near' : ''));
+  }
+  var bar = document.getElementById('ld-cfill'); if (bar) bar.style.width = Math.min(100, Math.round(n / 3)) + '%';
+  t.className = 'ld-ta';
+  var hint = document.getElementById('ld-hint'); if (hint && hint.getAttribute('data-err')){ hint.removeAttribute('data-err'); hint.className = 'ld-hint'; hint.textContent = ''; }
+  t.style.height = 'auto';
+  t.style.height = Math.min(Math.max(t.scrollHeight + 2, 132), 240) + 'px';
+  var now = Date.now();
+  if (n > 0 && now - _ldTypeAt > 2500 && window.db && currentRoom && myRole !== 'spectator'){
+    _ldTypeAt = now;
+    try { window.db.ref('rooms/' + currentRoom + '/live/typing/' + myRole).set(now); } catch(e){}
+  }
+}
+function ldKey(ev){
+  if (ev && ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)){ ev.preventDefault(); ldSubmitCustom(); }
+}
+function ldFocus(t){
+  setTimeout(function(){ try { t.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch(e){} }, 350);
+}
+function ldSubmitCustom(){
+  var st = ldState(window._live || {});
+  if (st.active !== myRole || st.phase === 'done') return;
+  var sentKey = st.round + ':' + st.active;
+  if (_ldSent === sentKey) return;
+  var t = document.getElementById('ld-custom'); if (!t) return;
+  var txt = (t.value || '').trim();
+  if (!txt){
+    t.className = 'ld-ta err';
+    var hint = document.getElementById('ld-hint');
+    if (hint){ hint.setAttribute('data-err', '1'); hint.className = 'ld-hint err'; hint.textContent = 'Écrivez au moins une phrase avant de plaider.'; }
+    try { t.focus(); } catch(e){}
+    return;
+  }
+  if (txt.length > 300) txt = txt.substring(0, 300);
+  if (typeof cleanMsg === 'function') txt = cleanMsg(txt);
+  ldActed = sentKey;
+  _ldSent = sentKey;
+  var btn = document.getElementById('ld-send'); if (btn){ btn.disabled = true; btn.textContent = 'Envoyé ✓'; }
+  t.readOnly = true; try { t.blur(); } catch(e){}
+  var lab = (myRole === 'accusation') ? 'Réquisitoire' : 'Plaidoirie';
+  var col = (myRole === 'defense') ? '#C2410C' : '#6D28D9';
+  window.db.ref('rooms/' + currentRoom + '/live/moves/' + st.round + '/' + myRole).set({
+    idx: -1, lab: lab, text: txt, c: col, str: 3.5, ts: Date.now()
+  }, function(err){
+    if (err){
+      _ldSent = ''; ldActed = '';
+      var b2 = document.getElementById('ld-send'); if (b2){ b2.disabled = false; b2.textContent = 'Plaider →'; }
+      var t2 = document.getElementById('ld-custom'); if (t2) t2.readOnly = false;
+      var h2 = document.getElementById('ld-hint'); if (h2){ h2.setAttribute('data-err', '1'); h2.className = 'ld-hint err'; h2.textContent = 'Envoi impossible, réessayez.'; }
+    }
+  });
+}
+
+function ldShowBanner(st){
+  var b = document.getElementById('ld-banner'); if (!b) return;
+  var last = (st.round === LD_ROUNDS);
+  b.innerHTML = '<div class="k">' + (last ? 'Manche finale' : ('Manche ' + st.round + ' sur ' + LD_ROUNDS)) + '</div>'
+    + '<div class="s">' + (last ? 'La dernière plaidoirie pèse dans le verdict' : 'Chaque argument fait bouger la jauge') + '</div>';
+  b.className = 'ld-banner';
+  void b.offsetWidth;
+  b.className = 'ld-banner show' + (last ? ' last' : '');
+  if (_ldBannerT) clearTimeout(_ldBannerT);
+  _ldBannerT = setTimeout(function(){ b.className = 'ld-banner'; _ldBannerT = null; }, 2100);
+}
+function ldPaintPips(st){
+  var el = document.getElementById('ld-pips'); if (!el) return;
+  var h = '';
+  for (var r = 1; r <= LD_ROUNDS; r++){
+    var c = (st.phase === 'done' || r < st.round) ? 'done' : (r === st.round ? 'cur' : '');
+    h += '<span class="ld-pip ' + c + '"></span>';
+  }
+  if (el.getAttribute('data-h') !== h){ el.innerHTML = h; el.setAttribute('data-h', h); }
+}
+function ldPaintTyping(live, st){
+  var el = document.getElementById('ld-typ'); if (!el || !st.active) return;
+  var v = (live && live.typing && live.typing[st.active]) || 0;
+  if (v && v !== _ldTypSeen.v){ _ldTypSeen = { v: v, at: Date.now() }; }
+  var bot = !!(ldRoles && ldRoles[st.active] && ldRoles[st.active].uid === 'bot');
+  var who = (myRole === 'spectator') ? (st.active === 'defense' ? 'La défense' : "L'accusation") : 'Votre adversaire';
+  var typing = !bot && _ldTypSeen.at && (Date.now() - _ldTypSeen.at < 5000);
+  var h = '<span class="ld-dots' + ((typing || bot) ? ' on' : '') + '"><i></i><i></i><i></i></span><span>' + who + (typing ? ' écrit…' : (bot ? ' prépare sa réponse…' : ' réfléchit…')) + '</span>';
+  if (h !== _ldTypHtml){ _ldTypHtml = h; el.className = 'ld-typ' + (typing ? ' on' : ''); el.innerHTML = h; }
+}
+
+function ldRender(){
+  var pg = document.getElementById('live-duel');
+  if (!pg || !pg.classList.contains('on')) return;
+  var live = window._live || {};
+  var st = ldState(live);
+  ldPaintGauge();
+  ldPaintPips(st);
+  var mn = document.getElementById('ld-manche');
+  if (mn) mn.textContent = (st.phase === 'done') ? 'Verdict' : ('Manche ' + st.round + '/' + LD_ROUNDS + (st.round === LD_ROUNDS ? ' · finale' : ''));
+  var arg = document.getElementById('ld-arg'), who = document.getElementById('ld-who'), tag = document.getElementById('ld-tag'), txt = document.getElementById('ld-txt');
+  var mk = st.lastMove ? (st.lastMove.role + '|' + st.lastMove.text) : 'start';
+  if (mk !== _ldMoveKey){
+    var fresh = (_ldMoveKey !== '');
+    _ldMoveKey = mk;
+    if (st.lastMove){
+      arg.className = 'ld-arg ' + (st.lastMove.role === 'defense' ? 'def' : 'acc');
+      who.textContent = (st.lastMove.role === 'defense') ? 'Défense' : 'Accusation';
+      tag.textContent = st.lastMove.lab || '';
+      txt.textContent = '« ' + st.lastMove.text + ' »';
+    } else {
+      arg.className = 'ld-arg';
+      who.textContent = 'Le duel commence';
+      tag.textContent = (CASES[curCase] || {}).t || '';
+      txt.textContent = (CASES[curCase] || {}).q || '';
+    }
+    if (fresh){ void arg.offsetWidth; arg.className += ' fade'; }
+    txt.scrollTop = 0;
+  }
+  if (st.phase === 'done'){
+    clearInterval(ldTimer); ldTimer = null;
+    var bc = document.getElementById('ld-cards'); if (bc) bc.innerHTML = '';
+    var tn0 = document.getElementById('ld-turn'); if (tn0) tn0.innerHTML = '';
+    var tf0 = document.getElementById('ld-tfill'); if (tf0) tf0.style.width = '0%';
+    _ldKey = 'done';
+    if (!ldDoneShown){ ldDoneShown = true; ldFinish(st, live); }
+    return;
+  }
+  var key = (myRole === 'spectator' ? 'S' : myRole.charAt(0)) + st.round + st.active;
+  if (key === _ldKey){ ldPaintTyping(live, st); return; } // ne jamais reconstruire : le texte en cours doit rester intact
+  _ldKey = key;
+  _ldTypSeen = { v: (live.typing && live.typing[st.active]) || 0, at: 0 }; _ldTypHtml = '';
+  if (st.round !== _ldRoundSeen){ _ldRoundSeen = st.round; ldShowBanner(st); }
+  var turn = document.getElementById('ld-turn'), box = document.getElementById('ld-cards');
+  if (myRole === 'spectator'){
+    turn.innerHTML = 'Votez : qui plaide le mieux ? <span class="ld-cd" id="ld-cd"></span>';
+    box.innerHTML = '<div class="ld-typ" id="ld-typ"></div>'
+      + '<div class="ld-votes">'
+      + '<button type="button" id="sv-def" class="ld-vote def" onclick="spectatorVote(\'defense\')">Défense</button>'
+      + '<button type="button" id="sv-acc" class="ld-vote acc" onclick="spectatorVote(\'accusation\')">Accusation</button>'
+      + '</div>';
+    ldMarkVote();
+    ldPaintTyping(live, st);
+    return;
+  }
+  var myTurn = (st.active === myRole);
+  if (myTurn){
+    var last = (st.round === LD_ROUNDS);
+    turn.innerHTML = (last ? 'Dernière plaidoirie' : 'À vous de plaider') + ' <span class="ld-cd" id="ld-cd"></span>';
+    var ldWarn = last ? '<div class="ld-last">⚖️ Manche finale : c\'est cette plaidoirie qui restera dans le verdict. Donnez tout.</div>' : '';
+    box.innerHTML = ldWarn
+      + '<textarea id="ld-custom" class="ld-ta" maxlength="300" lang="fr" rows="4" enterkeyhint="enter" autocapitalize="sentences" autocorrect="on" spellcheck="true" aria-label="Votre plaidoirie" placeholder="Écrivez votre plaidoirie (300 caractères max)…" oninput="ldCustomCount()" onkeydown="ldKey(event)" onfocus="ldFocus(this)"></textarea>'
+      + '<div class="ld-cbar"><div class="f" id="ld-cfill"></div></div>'
+      + '<div class="ld-row"><span id="ld-custom-count" class="ld-count">0/300</span><button type="button" id="ld-send" class="ld-send" onclick="ldSubmitCustom()">Plaider →</button></div>'
+      + '<div class="ld-hint" id="ld-hint" role="status"></div>';
+  } else {
+    turn.innerHTML = 'Au tour de ' + (st.active === 'defense' ? 'la défense' : "l'accusation") + ' <span class="ld-cd" id="ld-cd"></span>';
+    box.innerHTML = '<div class="ld-wait"><div class="ld-typ" id="ld-typ"></div><div class="ld-wait-s">Relisez son argument ci-dessus et préparez votre réponse.</div></div>';
+    ldPaintTyping(live, st);
+  }
+}
+
+function ldTick(){
+  var live = window._live || {};
+  var st = ldState(live);
+  if (st.phase === 'done') { clearInterval(ldTimer); ldTimer = null; return; }
+  var deadline = (st.prevTs || Date.now()) + LD_TURN * 1000;
+  var remain = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+  var cd = document.getElementById('ld-cd');
+  if (cd){ cd.textContent = '· ' + ldFmt(remain); cd.className = 'ld-cd ' + (remain <= 15 ? 'hot' : (remain <= 40 ? 'warn' : 'ok')); }
+  var tf = document.getElementById('ld-tfill');
+  if (tf){ tf.style.width = Math.min(100, Math.round(remain / LD_TURN * 100)) + '%'; tf.className = 'f ' + (remain <= 15 ? 'hot' : (remain <= 40 ? 'warn' : 'ok')); }
+  var ht = document.getElementById('ld-hint');
+  if (ht && !ht.getAttribute('data-err') && st.active === myRole){
+    ht.className = 'ld-hint'; ht.textContent = (remain <= 15 && _ldSent !== (st.round + ':' + st.active)) ? 'À 0:00, ce que vous avez écrit part automatiquement.' : '';
+  }
+  ldPaintTyping(live, st);
+  if (myRole === 'spectator') return;
+  var key = st.round + ':' + st.active;
+  if (Date.now() > deadline){
+    if (st.active === myRole){
+      if (ldActed !== key){ ldActed = key; ldAutoPick(st); }
+    } else if (Date.now() > deadline + LD_GRACE * 1000){
+      if (ldActed !== ('F' + key)){ ldActed = 'F' + key; ldForfeit(st); }
+    }
+  }
+  // L'adversaire est un bot : on laisse l'argument affiché ~20s avant de répondre (sinon illisible)
+  if (st.active !== myRole && ldRoles && ldRoles[st.active] && ldRoles[st.active].uid === 'bot'){
+    var botWait = st.lastTs ? (st.lastTs + 20000) : (st.prevTs + 2800);
+    if (ldBot !== key && Date.now() > botWait){ ldBot = key; ldBotPlay(st); }
+  }
+}
+
+function ldPick(idx, card){
+  var st = ldState(window._live || {});
+  if (st.active !== myRole || st.phase === 'done') return;
+  ldActed = st.round + ':' + st.active;
+  ldWriteMove(myRole, st.round, idx, card);
+}
+function ldAutoPick(st){
+  var t = document.getElementById('ld-custom');
+  if (t && (t.value || '').trim()){ ldSubmitCustom(); return; }
+  var cards = ldCardsFor(myRole), used = st.used[myRole] || [], idx = -1, i;
+  for (i = 0; i < cards.length; i++){ if (cards[i].reco && used.indexOf(i) === -1){ idx = i; break; } }
+  if (idx === -1){ for (i = 0; i < cards.length; i++){ if (used.indexOf(i) === -1){ idx = i; break; } } }
+  if (idx === -1) return;
+  ldWriteMove(myRole, st.round, idx, cards[idx]);
+}
+function ldForfeit(st){
+  var role = st.active, cards = ldCardsFor(role), used = st.used[role] || [], idx = -1, i;
+  for (i = 0; i < cards.length; i++){ if (used.indexOf(i) === -1){ idx = i; break; } }
+  if (idx === -1) return;
+  window.db.ref('rooms/' + currentRoom + '/live/moves/' + st.round + '/' + role).once('value', function(s){
+    if (!s.val()) ldWriteMove(role, st.round, idx, cards[idx]);
+  });
+}
+function ldBotPlay(st){
+  var role = st.active, cards = ldCardsFor(role), used = st.used[role] || [], avail = [], i;
+  for (i = 0; i < cards.length; i++){ if (used.indexOf(i) === -1) avail.push(i); }
+  if (!avail.length) return;
+  var idx = avail[0];
+  for (i = 0; i < avail.length; i++){ if (cards[avail[i]].reco){ idx = avail[i]; break; } }
+  window.db.ref('rooms/' + currentRoom + '/live/moves/' + st.round + '/' + role).once('value', function(s){
+    if (!s.val()) ldWriteMove(role, st.round, idx, cards[idx]);
+  });
+}
+function ldWriteMove(role, round, idx, card){
+  if (!window.db || !currentRoom || !card) return;
+  window.db.ref('rooms/' + currentRoom + '/live/moves/' + round + '/' + role).set({
+    idx: idx, lab: card.lab, text: card.prev, c: card.c || '#ff7a2e', str: ldStrength(card, idx), ts: Date.now()
+  });
+}
+
+function ldFinish(st, live){
+  clearInterval(ldTimer); ldTimer = null;
+  var gauge = ldGaugePct(st), defWon = gauge >= 50;
+  if (myRole === 'spectator'){
+    showLiveVerdict(defWon, gauge, true);
+    return;
+  }
+  var iWon = (myRole === 'defense' && defWon) || (myRole === 'accusation' && !defWon);
+  me.duels = (me.duels || 0) + 1;
+  if (iWon) me.wins = (me.wins || 0) + 1;
+  me.streak = iWon ? (me.streak || 0) + 1 : 0;
+  if (me.streak > (me.bestStreak || 0)) me.bestStreak = me.streak;
+  saveSession();
+  if (window.db){
+    window.db.ref('users/' + myUid + '/duels').set(me.duels);
+    if (iWon) window.db.ref('users/' + myUid + '/wins').set(me.wins);
+    window.db.ref('live-duels/' + currentRoom).remove();
+    if (myRole === 'defense'){
+      var moves = live.moves || {}, dTxt = '', aTxt = '';
+      for (var r = LD_ROUNDS; r >= 1; r--){ if (moves[r]){ if (!dTxt && moves[r].defense) dTxt = moves[r].defense.text; if (!aTxt && moves[r].accusation) aTxt = moves[r].accusation.text; } }
+      var c = CASES[curCase] || {};
+      window.db.ref('public-duels/' + currentRoom).update({
+        caseName: c.n || '', caseType: c.t || '', question: c.q || '',
+        defense: { text: dTxt, name: (ldRoles && ldRoles.defense && ldRoles.defense.name) || 'Défense' },
+        accusation: { text: aTxt, name: (ldRoles && ldRoles.accusation && ldRoles.accusation.name) || 'Accusation' },
+        result: { defensePct: gauge, winner: defWon ? 'defense' : 'accusation' },
+        publishedAt: Date.now()
+      });
+    }
+  }
+  showLiveVerdict(iWon, gauge);
+  if (typeof showGuestBanner === 'function') showGuestBanner();
+}
+function showLiveVerdict(iWon, gauge, spectator){
+  var ov = document.getElementById('ld-vd'); if (!ov) return;
+  var role = spectator ? 'spectator' : myRole;
+  var myPct = (role === 'accusation') ? (100 - gauge) : gauge;
+  var margin = Math.abs(gauge - 50) * 2;
+  var tight = margin < 20;
+  window._lastVerdict = { iWon: iWon, gauge: gauge, role: role, caseId: curCase, spectator: !!spectator };
+  var b = document.getElementById('ld-vb'), bd = document.getElementById('ld-vbadge'), why = document.getElementById('ld-vwhy');
+  var cls = spectator ? 'neutral' : (iWon ? '' : ' lose');
+  if (b){
+    if (spectator) { b.textContent = iWon ? "La défense l'emporte" : "L'accusation l'emporte"; b.className = 'vb neutral'; }
+    else { b.textContent = iWon ? 'Victoire' : 'Défaite'; b.className = 'vb' + (iWon ? '' : ' lose'); }
+  }
+  if (bd){
+    bd.textContent = spectator ? '\u2696' : (iWon ? '\u2713' : '\u2715');
+    bd.className = 'ld-vbadge' + (spectator ? ' neutral' : (iWon ? '' : ' lose'));
+  }
+  if (why){
+    var side = (role === 'defense') ? 'la défense' : (role === 'accusation' ? "l'accusation" : '');
+    var t;
+    if (spectator) t = tight ? 'Duel très serré, décidé de peu.' : 'Le public a nettement penché d\'un côté.';
+    else if (iWon) t = tight ? 'Victoire de justesse : ton plaidoyer a fait la différence.' : (myPct >= 70 ? 'Victoire écrasante : le public a adhéré à ' + side + '.' : 'Tes arguments ont convaincu le public.');
+    else t = tight ? 'Si près ! Quelques points ont suffi à te faire perdre.' : "L'adversaire a pris l'avantage. Change d'angle pour la revanche.";
+    why.textContent = t;
+  }
+  var pd = document.getElementById('ld-vpd'); if (pd) pd.textContent = gauge + '%';
+  var pa = document.getElementById('ld-vpa'); if (pa) pa.textContent = (100 - gauge) + '%';
+  var s = document.getElementById('ld-vs');
+  if (s) s.textContent = spectator ? 'Score final du public' : ('Tu avais ' + myPct + '% des voix du public');
+  var f = document.getElementById('ld-vsf');
+  if (f){ f.style.transition = 'none'; f.style.width = '50%'; }
+  var st = document.getElementById('ld-vstat');
+  if (st) st.textContent = spectator ? '' : ((me.wins || 0) + ' victoire' + ((me.wins || 0) > 1 ? 's' : '') + ' sur ' + (me.duels || 0) + ' duel' + ((me.duels || 0) > 1 ? 's' : ''));
+  var rm = document.getElementById('ld-vrematch'), nx = document.getElementById('ld-vnext');
+  if (rm) { rm.style.display = spectator ? 'none' : 'block'; rm.textContent = iWon ? 'Rejouer cette affaire' : 'Revanche'; }
+  if (nx) { nx.style.display = spectator ? 'none' : 'block'; }
+  ov.classList.add('show');
+  setTimeout(function(){ if (f){ f.style.transition = ''; f.style.width = gauge + '%'; } }, 60);
+}
+function rematchDuel(){
+  var v = window._lastVerdict; if (!v || !v.caseId || v.spectator) { leaveDuel(); return; }
+  hideLiveVerdict();
+  clearInterval(prepI); clearTimeout(botTimer); clearInterval(judgeI);
+  if (typeof ldTimer !== 'undefined' && ldTimer) { clearInterval(ldTimer); ldTimer = null; }
+  currentRoom = null; myRole = '';
+  joinDuelAs(v.caseId, v.role === 'accusation' ? 'accusation' : 'defense');
+}
+function nextDuelFromVerdict(){
+  hideLiveVerdict();
+  if (typeof ldTimer !== 'undefined' && ldTimer) { clearInterval(ldTimer); ldTimer = null; }
+  nextCase();
+}
+function shareVerdict(){
+  var v = window._lastVerdict, cs = (v && v.caseId) || curCase;
+  var cName = (cs && CASES[cs] && CASES[cs].n) ? CASES[cs].n : '';
+  var txt;
+  if (v && !v.spectator) txt = (v.iWon ? "J'ai gagné mon duel" : "J'ai perdu de peu mon duel") + (cName ? ' \u2014 ' + cName : '') + " sur D'brief (" + (v.role === 'accusation' ? (100 - v.gauge) : v.gauge) + '% des voix). Viens me défier !';
+  else txt = "Découvre ce duel sur D'brief" + (cName ? ' \u2014 ' + cName : '') + ' !';
+  var url = window.location.origin + window.location.pathname;
+  if (navigator.share) { navigator.share({ title: "D'brief", text: txt, url: url }).catch(function(){}); }
+  else if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(txt + ' ' + url).then(function(){ alert('Résultat copié !'); }, function(){ window.prompt('Copie ce texte :', txt + ' ' + url); }); }
+  else { window.prompt('Copie ce texte :', txt + ' ' + url); }
+}
+function hideLiveVerdict(){ var ov = document.getElementById('ld-vd'); if (ov) ov.classList.remove('show'); }
+
+
+// ====================== PRÉSENCE + TABLEAU DE BORD ======================
+var _presenceStarted = false;
+function startPresence() {
+  if (_presenceStarted || !window.db || !me.name) return;
+  _presenceStarted = true;
+  try { window.db.ref('users/' + myUid).update({ name: me.name, lastSeen: Date.now() }); } catch(e) {}
+  try {
+    var con = window.db.ref('.info/connected');
+    con.on('value', function(snap) {
+      if (snap.val() === true) {
+        var ref = window.db.ref('presence/' + myUid);
+        ref.onDisconnect().remove();
+        ref.set({ name: me.name, since: Date.now() });
+      }
+    });
+  } catch(e) {}
+}
+
+var _dashOnline = null, _dashDuels = null, _dashTotal = null;
+function dashDetach() {
+  try {
+    if (_dashOnline) window.db.ref('presence').off('value', _dashOnline);
+    if (_dashDuels) window.db.ref('live-duels').off('value', _dashDuels);
+    if (_dashTotal) window.db.ref('users').off('value', _dashTotal);
+  } catch(e) {}
+  _dashOnline = _dashDuels = _dashTotal = null;
+}
+function openDashboard() { go('dashboard'); loadDashboard(); }
+function closeDashboard() { dashDetach(); go('admin'); }
+function loadDashboard() {
+  if (!window.db) return;
+  dashDetach();
+  _dashOnline = function(s) {
+    var d = s.val() || {}, keys = Object.keys(d), i;
+    var el = document.getElementById('dash-online'); if (el) el.textContent = keys.length;
+    keys.sort(function(a, b) { return (d[b].since || 0) - (d[a].since || 0); });
+    var html = '';
+    for (i = 0; i < keys.length; i++) {
+      html += '<div style="padding:12px 14px;background:#F4F4F8;border:1px solid #DADAE3;color:#14141F;border-radius:12px;margin-bottom:8px;font-size:15px;font-weight:700;display:flex;align-items:center;gap:9px;"><span style="width:8px;height:8px;border-radius:50%;background:#15803D;display:inline-block;"></span>' + (d[keys[i]].name || '?') + '</div>';
+    }
+    var box = document.getElementById('dash-online-list');
+    if (box) box.innerHTML = html || '<div style="color:#4A4A5A;font-size:14px;padding:6px;">Personne en ligne pour le moment.</div>';
+  };
+  window.db.ref('presence').on('value', _dashOnline);
+  _dashDuels = function(s) {
+    var d = s.val() || {}, now = Date.now(), keys = Object.keys(d), shown = 0, html = '', i;
+    for (i = 0; i < keys.length; i++) {
+      var v = d[keys[i]];
+      if (!v || !v.startedAt || (now - v.startedAt) > 8 * 60000) continue;
+      shown++;
+      html += '<div style="padding:12px 14px;background:#F4F4F8;border:1px solid #DADAE3;color:#14141F;border-radius:12px;margin-bottom:8px;font-size:15px;"><b style="color:#15803D;">' + (v.defName || '?') + '</b> vs <b style="color:#C01B2D;">' + (v.accName || '?') + '</b><div style="font-size:13px;color:#3A3A4A;margin-top:3px;">' + (v.caseName || '') + '</div></div>';
+    }
+    var el = document.getElementById('dash-duels'); if (el) el.textContent = shown;
+    var box = document.getElementById('dash-duels-list');
+    if (box) box.innerHTML = html || '<div style="color:#4A4A5A;font-size:14px;padding:6px;">Aucun duel en cours.</div>';
+  };
+  window.db.ref('live-duels').on('value', _dashDuels);
+  _dashTotal = function(s) {
+    var d = s.val() || {};
+    var el = document.getElementById('dash-total'); if (el) el.textContent = Object.keys(d).length;
+  };
+  window.db.ref('users').on('value', _dashTotal);
+}
