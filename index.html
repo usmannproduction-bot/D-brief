@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#FFFFFF">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="manifest.json">
+  <title>D'brief</title>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; overflow: hidden; overscroll-behavior: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+    body { font-family: 'Outfit', sans-serif; color: #14141F; background: #FFFFFF; -webkit-font-smoothing: antialiased; touch-action: manipulation; }
+    #app { width: min(430px, 100vw); height: 100vh; height: 100dvh; margin: 0 auto; position: relative; overflow: hidden; background: #FFFFFF; padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+    .P { position: absolute; top: env(safe-area-inset-top); right: 0; bottom: 0; left: 0; display: none; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+    .P.on { display: flex; animation: pIn .22s ease-out; }
+    @keyframes pIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+    button { font-family: 'Outfit', sans-serif; -webkit-appearance: none; appearance: none; touch-action: manipulation; }
+    button, .ti, .series-chip { -webkit-user-select: none; user-select: none; }
+    .btn { width: 100%; min-height: 48px; padding: 16px; border-radius: 16px; border: none; font-size: 17px; font-weight: 800; cursor: pointer; font-family: 'Outfit', sans-serif; transition: transform .12s ease, filter .15s ease, opacity .15s ease; }
+    .btn:active { transform: scale(.97); filter: brightness(.94); opacity: 1; }
+    .btn:disabled, .btn[disabled] { opacity: .55; cursor: default; transform: none; }
+    .btn:focus-visible, .ti:focus-visible, .series-chip:focus-visible { outline: 3px solid #6D28D9; outline-offset: 2px; }
+    .bp { background: linear-gradient(135deg, #C2410C, #C8480E); color: #fff; box-shadow: none; }
+    .bp2 { background: linear-gradient(135deg, #C2410C, #C8480E, #7C3AED); color: #fff; box-shadow: none; }
+    .bs { background: #F4F4F8; color: #14141F; border: 1.5px solid #DADAE3; box-shadow: none; }
+    .inp { width: 100%; min-height: 48px; box-sizing: border-box; padding: 13px 16px; background: #F4F4F8; border: 1.5px solid #DADAE3; border-radius: 12px; color: #14141F; font-size: 15px; font-family: 'Outfit', sans-serif; margin-bottom: 8px; }
+    .inp:focus { border-color: #C2410C; outline: none; background: #FFFFFF; box-shadow: 0 0 0 3px rgba(194,65,12,.18); }
+    .inp.err { border-color: #C01B2D; background: #FFFFFF; }
+    .frm-err { color: #C01B2D; font-size: 14px; font-weight: 700; line-height: 1.4; min-height: 20px; margin: 4px 0 12px; }
+    .inp::placeholder { color: #4A4A5A; }
+    /* ── Style jeu (enquête) ── */
+    .gcard { display:flex; gap:10px; align-items:flex-start; min-height:56px; padding:12px; margin-bottom:12px; background:#FFFFFF; border:2px solid #14141F; border-radius:16px; box-shadow:0 4px 0 #14141F; cursor:pointer; transition:transform .1s ease, box-shadow .1s ease, background .1s ease; }
+    .gcard.on { background:#FFD9BF; transform:translateY(3px); box-shadow:0 1px 0 #14141F; }
+    .gnum { flex:0 0 28px; height:28px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:900; background:#EADFFD; border:2px solid #14141F; color:#14141F; }
+    .gcard.on .gnum { background:#C2410C; color:#FFFFFF; }
+    .gtx { flex:1; font-size:15px; line-height:1.42; font-weight:600; color:#14141F; }
+    .gbtn { display:flex; align-items:center; justify-content:center; width:100%; min-height:56px; border-radius:16px; border:2px solid #14141F; box-shadow:0 4px 0 #14141F; font-family:inherit; font-size:16px; font-weight:900; cursor:pointer; transition:transform .1s ease, box-shadow .1s ease; }
+    .gbtn:active { transform:translateY(3px); box-shadow:0 1px 0 #14141F; }
+    .gbtn.or { background:#C2410C; color:#FFFFFF; }
+    .gbtn.wh { background:#FFFFFF; color:#14141F; }
+    .gbtn.off { background:#ECECF2; color:#3A3A4A; box-shadow:none; border-style:dashed; }
+    .tab { display: flex; border-top: 1px solid #DADAE3; background: #FFFFFF; flex-shrink: 0; padding-bottom: env(safe-area-inset-bottom); }
+    .mmq { font-size:15px; font-weight:900; color:#6D28D9; margin:2px 0 12px; line-height:1.3; }
+    .mmsc { -webkit-perspective:1000px; perspective:1000px; margin-bottom:16px; flex:1 1 auto; display:flex; flex-direction:column; }
+    .mmcard { flex:1 1 auto; grid-template-rows:1fr; display:grid; position:relative; -webkit-transform-style:preserve-3d; transform-style:preserve-3d; -webkit-transition:-webkit-transform .6s; transition:transform .6s; }
+    .mmcard.flip { -webkit-transform:rotateY(180deg); transform:rotateY(180deg); }
+    .mmf { grid-area:1/1; min-height:260px; border:2px solid #14141F; border-radius:20px; box-shadow:0 4px 0 #14141F; padding:22px 20px; -webkit-backface-visibility:hidden; backface-visibility:hidden; display:flex; flex-direction:column; justify-content:center; }
+    .mmfr { background:#FFFFFF; }
+    .mmbk { background:#EADFFD; -webkit-transform:rotateY(180deg); transform:rotateY(180deg); }
+    .mmqt { font-size:46px; line-height:.6; height:24px; color:#FFB27A; font-weight:900; }
+    .mmph { font-size:24px; font-weight:800; line-height:1.3; color:#14141F; margin-top:8px; }
+    .mmtag { display:inline-block; align-self:flex-start; border:2px solid #14141F; border-radius:999px; padding:4px 12px; font-weight:900; font-size:13px; background:#FFFFFF; }
+    .mmtag.y { background:#FFE7D3; color:#C2410C; }
+    .mmtag.n { background:#DCFCE7; color:#15803D; }
+    .mmtech { font-size:20px; font-weight:900; color:#14141F; margin:10px 0 6px; }
+    .mmex { font-size:15px; line-height:1.45; font-weight:600; color:#14141F; margin:0 0 10px; }
+    .mmbel { background:#FFFFFF; border:2px dashed #14141F; border-radius:12px; padding:10px 12px; font-size:14px; line-height:1.4; font-weight:600; color:#14141F; }
+    .mmbel b { display:block; font-size:12px; font-weight:900; color:#C01B2D; letter-spacing:.4px; margin-bottom:2px; }
+    .mmrow { display:flex; gap:12px; }
+    .mmrow .gbtn { width:auto; flex:1; }
+    .ti { flex: 1; text-align: center; padding: 12px 0; min-height: 48px; cursor: pointer; transition: background .15s ease; }
+    .ti:active { background: #F4F4F8; }
+    .ti span { font-size: 12px; font-weight: 700; color: #3A3A4A; transition: color .15s ease; }
+    .ti.on span { color: #C2410C; font-weight: 800; }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+    .ob-wrap { scroll-snap-type: y mandatory; overflow-y: auto; height: 100%; }
+    .ob-step { scroll-snap-align: start; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px; text-align: center; }
+    .ob-num { font-size: 64px; font-weight: 900; color: #C2410C; margin-bottom: 12px; }
+    .ob-title { font-size: 22px; font-weight: 900; margin-bottom: 10px; }
+    .ob-desc { font-size: 14px; color: #3A3A4A; line-height: 1.5; max-width: 280px; }
+    .series-grid { display: flex; flex-wrap: wrap; gap: 8px; padding: 16px; justify-content: center; }
+    .series-chip { padding: 11px 16px; min-height: 44px; display: inline-flex; align-items: center; border-radius: 22px; font-size: 14px; font-weight: 700; border: 1.5px solid #DADAE3; color: #3A3A4A; background: #F4F4F8; cursor: pointer; }
+    .series-chip.sel { border-color: #C2410C; color: #9A3412; background: #FFEDD5; }
+
+    /* Bannière invité */
+    .guest-banner {
+      position: fixed;
+      bottom: 60px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: calc(min(430px,100vw) - 32px);
+      background: #FFF7ED;
+      border: 1px solid #FDBA74;
+      border-radius: 16px;
+      padding: 14px 16px;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      z-index: 50;
+    }
+    .guest-banner.show { display: flex; }
+    .guest-banner-text { font-size: 13px; color: #14141F; line-height: 1.4; flex: 1; }
+    .guest-banner-text strong { color: #C2410C; }
+    .guest-banner-btn { padding: 12px 16px; min-height: 44px; border-radius: 10px; background: linear-gradient(135deg,#C2410C,#C8480E); color: #fff; font-size: 12px; font-weight: 800; border: none; cursor: pointer; font-family: 'Outfit',sans-serif; white-space: nowrap; }
+
+
+
+    /* ══ CLIENT SELECT ══ */
+    .client-card{margin:0 16px 10px;border-radius:18px;overflow:hidden;cursor:pointer;background:#FFFFFF;border:1.5px solid #DADAE3;transition:border-color .25s,transform .2s;}
+    .client-card:active{transform:scale(.98);}
+    .client-card.sel{border-color:#C2410C !important;box-shadow:0 0 0 2px #C2410C;}
+    .client-blk{padding:18px 56px 18px 18px;min-height:44px;position:relative;}
+    .client-chk{position:absolute;top:16px;right:16px;width:22px;height:22px;border-radius:50%;border:2px solid #4A4A5A;background:#FFFFFF;display:flex;align-items:center;justify-content:center;transition:all .3s;}
+    .client-card.sel .client-chk{background:#C2410C;border-color:#C2410C;}
+    .client-chk-svg{opacity:0;transition:opacity .2s;}
+    .client-card.sel .client-chk-svg{opacity:1;}
+    .client-pre{font-size:11px;font-weight:800;letter-spacing:3px;color:#3A3A4A;text-transform:uppercase;margin-bottom:4px;}
+    .client-nm{font-size:26px;font-weight:900;color:#14141F;line-height:1;margin-bottom:6px;}
+    .client-sr{font-size:14px;font-weight:700;color:#3A3A4A;}
+
+
+    /* ══ PAGES LÉGALES ══ */
+    .lg-title{font-size:26px;font-weight:900;color:#14141F;line-height:1.15;margin-bottom:6px;}
+    .lg-back{display:inline-flex;align-items:center;min-height:44px;font-size:15px;color:#6D28D9;font-weight:700;cursor:pointer;margin-bottom:12px;}
+     .lg-date{font-size:13px;color:#4A4A5A;margin-bottom:24px;}
+    .lg-h{font-size:15px;font-weight:800;color:#6D28D9;margin:22px 0 8px;}
+    .lg-p{font-size:15px;color:#14141F;line-height:1.75;}
+    .lg-p b{color:#14141F;}
+
+    /* ══ ESPACE ADMIN ══ */
+    .adm-b{display:inline-flex;align-items:center;justify-content:center;min-height:44px;box-sizing:border-box;padding:9px 16px;border-radius:12px;border:1.5px solid #DADAE3;background:#F4F4F8;color:#14141F;font-size:14px;font-family:inherit;font-weight:700;cursor:pointer;margin:0 6px 6px 0;}
+    .adm-bp{background:linear-gradient(135deg,#C2410C,#C8480E);color:#FFFFFF;border:none;}
+    .adm-bd{color:#C01B2D;border-color:#C01B2D;background:#FFFFFF;}
+    .adm-row{display:flex;align-items:center;gap:10px;padding:13px 14px;background:#F4F4F8;border:1px solid #DADAE3;border-radius:14px;margin-bottom:10px;}
+    .adm-off{background:#FFFFFF;border-style:dashed;}
+    .adm-tag{font-size:11px;font-weight:800;color:#3A3A4A;letter-spacing:1px;text-transform:uppercase;}
+    .adm-name{font-size:16px;font-weight:800;color:#14141F;margin:2px 0;}
+    .adm-sub{font-size:13px;color:#3A3A4A;}
+    .adm-btns{display:flex;flex-direction:column;gap:6px;flex-shrink:0;}
+    .adm-btns .adm-b{margin:0;padding:7px 12px;min-width:84px;font-size:13px;text-align:center;}
+    .adm-l{display:block;font-size:13px;font-weight:700;color:#3A3A4A;margin:13px 0 4px;}
+    .adm-i{width:100%;box-sizing:border-box;min-height:44px;padding:10px 12px;border-radius:10px;border:1.5px solid #DADAE3;background:#FFFFFF;color:#14141F;font-size:16px;font-family:inherit;resize:vertical;}
+    .adm-i:focus{border-color:#C2410C;outline:none;box-shadow:0 0 0 3px rgba(194,65,12,.18);}
+    .adm-i::placeholder{color:#4A4A5A;}
+    .adm-check{display:flex;align-items:center;gap:10px;min-height:44px;font-size:14px;color:#14141F;margin-top:14px;cursor:pointer;}
+  
+/* ===== Page d'arguments cliquables (plaidoirie) ===== */
+.pl-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;flex-shrink:0;}
+#pl-title{font-size:11px;font-weight:800;letter-spacing:2px;color:#3A3A4A;}
+#pl-strength{font-size:11px;font-weight:800;color:#C2410C;}
+.pl-compose{flex-shrink:0;min-height:62px;max-height:150px;overflow-y:auto;border-radius:14px;background:#F4F4F8;border:1.5px solid #DADAE3;padding:10px;display:flex;flex-direction:column;gap:8px;transition:border-color .3s;}
+.pl-compose.has{border-color:#C2410C;}
+.pl-empty{font-size:13px;color:#4A4A5A;line-height:1.5;margin:auto;text-align:center;padding:0 8px;}
+.pl-chip{position:relative;padding:10px 12px;border-radius:10px;background:#F4F4F8;font-size:13.5px;line-height:1.45;color:#14141F;cursor:pointer;border-left:3px solid #FF7A2E;animation:plIn .35s cubic-bezier(.22,1,.36,1);}
+.pl-chip .x{float:right;color:#3A3A4A;font-weight:800;margin-left:8px;}
+@keyframes plIn{from{opacity:0;transform:translateY(8px) scale(.97);}to{opacity:1;transform:none;}}
+.pl-meter{height:6px;border-radius:4px;background:#ECECF2;overflow:hidden;margin:12px 0 8px;flex-shrink:0;}
+.pl-meter-fill{height:100%;width:0;border-radius:4px;background:linear-gradient(90deg,#ff7a2e,#ff4e8a,#a24bfa);transition:width .5s cubic-bezier(.22,1,.36,1);}
+.pl-pool-label{font-size:10px;font-weight:800;letter-spacing:1.5px;color:#4A4A5A;margin-bottom:8px;flex-shrink:0;}
+.pl-pool{flex:1 1 auto;min-height:80px;overflow-y:auto;display:flex;flex-direction:column;gap:9px;-webkit-overflow-scrolling:touch;}
+.pl-card{position:relative;padding:12px 40px 12px 14px;border-radius:13px;background:#F4F4F8;border:1.5px solid #DADAE3;border-left:3px solid #FF7A2E;cursor:pointer;transition:transform .12s,opacity .25s;}
+.pl-card:active{transform:scale(.98);}
+.pl-card.used{opacity:.6;}
+.pl-card .lab{font-size:10.5px;font-weight:800;letter-spacing:.4px;margin-bottom:4px;color:#C2410C;}
+.pl-card .prev{font-size:14px;line-height:1.4;color:#14141F;}
+.pl-card .add{position:absolute;top:50%;right:14px;transform:translateY(-50%);font-size:20px;font-weight:800;color:#C2410C;}
+.pl-fallback{flex:1 1 auto;width:100%;padding:16px;background:#F4F4F8;border:1.5px solid #DADAE3;border-radius:14px;color:#14141F;font-size:15px;resize:none;font-family:'Outfit',sans-serif;line-height:1.6;min-height:140px;}
+
+/* ===== Cartes de duel (style démo) ===== */
+.pl-pool.dd-cards{gap:11px;padding:2px 2px 6px;}
+.dd-card{position:relative;display:block;text-align:left;width:100%;min-height:64px;cursor:pointer;-webkit-tap-highlight-color:transparent;background:#F4F4F8;border:1.5px solid #DADAE3;border-radius:16px;padding:15px 42px 15px 24px;color:#14141F;font-family:'Outfit',sans-serif;transition:transform .12s ease,box-shadow .25s ease;}
+.dd-card .dd-bar{position:absolute;left:12px;top:15px;bottom:15px;width:4px;border-radius:6px;}
+.dd-card .dd-lab{display:block;font-size:11px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;margin-bottom:6px;}
+.dd-card .dd-prev{display:block;font-size:14.5px;line-height:1.5;color:#14141F;font-weight:500;}
+.dd-card .dd-chev{position:absolute;right:15px;top:50%;transform:translateY(-50%);color:#4A4A5A;font-size:23px;font-weight:700;}
+.dd-card .dd-tag{position:absolute;right:12px;top:12px;font-size:9.5px;font-weight:800;letter-spacing:.3px;color:#fff;background:linear-gradient(90deg,#C2410C,#D6246E,#7C3AED);padding:4px 11px;border-radius:999px;}
+.dd-card:active{transform:scale(.985);}
+.dd-card.reco{border-color:transparent;background:linear-gradient(#FFFFFF,#FFFFFF) padding-box,linear-gradient(90deg,#ff7a2e,#ff4e8a,#a24bfa) border-box;animation:ddPulse 2s ease-in-out infinite;}
+.dd-card.reco .dd-chev{display:none;}
+@keyframes ddPulse{0%,100%{box-shadow:0 0 15px rgba(255,90,140,.18);}50%{box-shadow:0 0 28px rgba(255,90,140,.42);}}
+.dd-card.picked{background:#FFF4EC;border:2px solid #C2410C;animation:ddPop .3s cubic-bezier(.22,1,.36,1);box-shadow:0 8px 22px rgba(194,65,12,.22);}
+.dd-card.picked .dd-prev{color:#14141F;font-weight:600;}
+.dd-card.picked::after{content:'\2713';position:absolute;right:12px;bottom:10px;width:26px;height:26px;border-radius:50%;background:#C2410C;color:#fff;font-size:15px;font-weight:900;line-height:26px;text-align:center;}
+@keyframes ddPop{0%{transform:scale(.97);}60%{transform:scale(1.015);}100%{transform:scale(1);}}
+.dd-card.dim{opacity:.6;pointer-events:none;}
+.dd-card.dim.reco{animation:none;}
+.dd-card.picked .dd-tag{background:#C2410C;}
+.dd-card.picked .dd-chev{display:none;}
+#ds-timer.low{color:#C01B2D;animation:dsLow 1s ease-in-out infinite;}
+@keyframes dsLow{0%,100%{transform:scale(1);}50%{transform:scale(1.15);}}
+.ds-hint{font-size:13px;font-weight:700;color:#3A3A4A;margin:0 0 8px;line-height:1.4;}
+.ds-btn-ok{background:linear-gradient(135deg,#C2410C,#C8480E) !important;}
+.dw-bar{width:100%;max-width:300px;height:6px;border-radius:4px;background:#ECECF2;overflow:hidden;margin:0 auto 14px;position:relative;}
+.dw-bar i{position:absolute;top:0;bottom:0;width:40%;border-radius:4px;background:linear-gradient(90deg,#C2410C,#7C3AED);animation:dwSlide 1.3s ease-in-out infinite;}
+@keyframes dwSlide{0%{left:-40%;}100%{left:100%;}}
+#dw-status{display:block;font-size:17px;font-weight:800;color:#14141F;margin-bottom:6px;min-height:24px;}
+.dw-sub{font-size:14px;color:#3A3A4A;line-height:1.5;margin-bottom:22px;min-height:42px;max-width:300px;}
+#dw-av-def,#dw-av-acc{animation:dwBreath 2s ease-in-out infinite;}
+@keyframes dwBreath{0%,100%{transform:scale(1);}50%{transform:scale(1.06);}}
+.dj{position:absolute;left:0;right:0;top:0;bottom:0;z-index:30;background:#FFFFFF;display:none;flex-direction:column;align-items:center;justify-content:center;padding:28px;text-align:center;}
+.dj.on{display:flex;}
+.dj-ic{font-size:54px;margin-bottom:14px;animation:dwBreath 1.2s ease-in-out infinite;}
+.dj-t{font-size:20px;font-weight:900;color:#14141F;margin-bottom:8px;}
+.dj-s{font-size:14.5px;color:#3A3A4A;line-height:1.5;min-height:44px;max-width:300px;margin-bottom:20px;}
+.dj-steps{display:flex;gap:8px;}
+.dj-steps span{width:10px;height:10px;border-radius:50%;background:#DADAE3;transition:background .3s,transform .3s;}
+.dj-steps span.on{background:#C2410C;transform:scale(1.3);}
+@media (prefers-reduced-motion:reduce){.dw-bar i,#dw-av-def,#dw-av-acc,.dj-ic,#ds-timer.low,.dd-card.reco{animation:none;}}
+
+/* ===== Jauge de verdict en direct (style démo) ===== */
+.dvg-wrap{margin:2px 0 14px;}
+.dvg-lab{display:flex;justify-content:space-between;font-size:13px;font-weight:900;margin-bottom:8px;}
+.dvg-lab .d{color:#A04000;}
+.dvg-lab .a{color:#3F4FD0;}
+.dvg-track{position:relative;height:18px;border-radius:999px;background:#F4F4F8;border:1px solid #DADAE3;overflow:hidden;}
+.dvg-fill{height:100%;width:50%;background:linear-gradient(90deg,#ff7a2e,#ff4e8a,#a24bfa);border-radius:999px;transition:width .7s cubic-bezier(.34,1.1,.5,1);}
+
+/* ===== Duel en direct (style démo) ===== */
+.ld-arg{width:100%;background:#F4F4F8;border:1px solid #DADAE3;border-radius:20px;padding:16px 18px;border-left:6px solid #4A4A5A;}
+.ld-arg.def{border-left-color:#C2410C;}
+.ld-arg.acc{border-left-color:#6D28D9;}
+.ld-arg .who{font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#4A4A5A;margin-bottom:8px;display:flex;align-items:center;gap:8px;}
+.ld-arg.def .who{color:#C2410C;}
+.ld-arg.acc .who{color:#6D28D9;}
+.ld-arg .who .tag{margin-left:auto;font-size:11px;color:#3A3A4A;background:#FFFFFF;border:1px solid #DADAE3;padding:3px 10px;border-radius:999px;font-weight:700;text-transform:none;letter-spacing:0;}
+.ld-arg .txt{font-size:17px;line-height:1.45;font-weight:600;color:#14141F;max-height:30vh;overflow-y:auto;-webkit-overflow-scrolling:touch;overflow-wrap:anywhere;}
+.ld-arg.fade{animation:ldFade .45s ease;}
+@keyframes ldFade{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:none;}}
+.ld-track{position:relative;height:16px;border-radius:999px;background:#6D28D9;border:1px solid #DADAE3;overflow:visible;}
+.ld-fill{height:100%;width:50%;border-radius:999px;background:#C2410C;transition:width .8s cubic-bezier(.34,1.2,.5,1);}
+.ld-mark{position:absolute;top:50%;width:22px;height:22px;border-radius:50%;background:#FFFFFF;border:3px solid #14141F;transform:translate(-50%,-50%);left:50%;transition:left .8s cubic-bezier(.34,1.2,.5,1);}
+.ld-mark.bump{animation:ldBump .6s ease;}
+@keyframes ldBump{0%{box-shadow:0 0 0 0 rgba(20,20,31,.35);}100%{box-shadow:0 0 0 14px rgba(20,20,31,0);}}
+.ld-pips{display:inline-flex;gap:5px;vertical-align:middle;margin-right:8px;}
+.ld-pip{width:18px;height:6px;border-radius:999px;background:#DADAE3;display:inline-block;}
+.ld-pip.done{background:#15803D;}
+.ld-pip.cur{background:#C2410C;}
+.ld-turn{flex:0 0 auto;text-align:center;font-weight:800;font-size:15px;color:#14141F;margin:12px 0 6px;min-height:20px;}
+.ld-turn .ld-cd{font-variant-numeric:tabular-nums;font-weight:800;transition:color .4s;}
+.ld-cd.ok{color:#15803D;} .ld-cd.warn{color:#C2410C;} .ld-cd.hot{color:#C01B2D;}
+.ld-tbar{flex:0 0 auto;height:5px;border-radius:999px;background:#DADAE3;overflow:hidden;margin:0 0 12px;}
+.ld-tbar .f{height:100%;width:100%;border-radius:999px;background:#15803D;transition:width .35s linear,background-color .6s;}
+.ld-tbar .f.warn{background:#C2410C;} .ld-tbar .f.hot{background:#C01B2D;}
+.ld-ta{display:block;width:100%;box-sizing:border-box;min-height:132px;padding:14px 15px;background:#F4F4F8;border:1.5px solid #DADAE3;border-radius:15px;color:#14141F;font-size:16px;font-family:Outfit,sans-serif;line-height:1.5;resize:none;outline:none;-webkit-appearance:none;transition:border-color .2s,background-color .2s;}
+.ld-ta:focus{border-color:#C2410C;background:#FFFFFF;}
+.ld-ta.err{border-color:#C01B2D;animation:ldShake .35s;}
+.ld-ta[readonly]{color:#3A3A4A;}
+@keyframes ldShake{25%{transform:translateX(-5px);}75%{transform:translateX(5px);}}
+.ld-cbar{height:4px;border-radius:999px;background:#DADAE3;margin-top:8px;overflow:hidden;}
+.ld-cbar .f{height:100%;width:0;background:#4A4A5A;transition:width .15s;}
+.ld-row{display:flex;align-items:center;gap:10px;margin-top:10px;}
+.ld-count{font-size:14px;color:#4A4A5A;font-weight:800;font-variant-numeric:tabular-nums;}
+.ld-count.near{color:#C2410C;} .ld-count.max{color:#C01B2D;}
+.ld-send{margin-left:auto;min-height:48px;min-width:140px;padding:0 28px;border-radius:14px;border:none;background:linear-gradient(90deg,#C2410C,#C8480E);color:#FFFFFF;font-family:Outfit,sans-serif;font-size:16px;font-weight:800;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:transform .12s;}
+.ld-send:active{transform:scale(.97);}
+.ld-send:disabled{background:#4A4A5A;cursor:default;}
+.ld-hint{min-height:18px;margin-top:8px;font-size:13px;font-weight:700;color:#4A4A5A;text-align:center;}
+.ld-hint.err{color:#C01B2D;}
+.ld-last{margin:0 0 11px;padding:11px 14px;border-radius:13px;background:#F4F4F8;border:1px solid #C2410C;font-size:13.5px;font-weight:700;color:#14141F;line-height:1.4;}
+.ld-wait{text-align:center;padding:10px 6px 4px;}
+.ld-wait-s{font-size:13.5px;font-weight:600;color:#4A4A5A;margin-top:6px;}
+.ld-typ{display:flex;align-items:center;justify-content:center;gap:9px;min-height:44px;font-size:14.5px;font-weight:700;color:#3A3A4A;}
+.ld-typ.on{color:#C2410C;}
+.ld-dots{display:inline-flex;gap:4px;}
+.ld-dots i{width:7px;height:7px;border-radius:50%;background:#4A4A5A;display:inline-block;}
+.ld-dots.on i{background:#C2410C;animation:ldDot 1.2s infinite ease-in-out;}
+.ld-dots.on i:nth-child(2){animation-delay:.18s;} .ld-dots.on i:nth-child(3){animation-delay:.36s;}
+@keyframes ldDot{0%,70%,100%{transform:translateY(0);opacity:.5;}35%{transform:translateY(-5px);opacity:1;}}
+.ld-votes{display:flex;gap:10px;}
+.ld-vote{flex:1;min-height:56px;border-radius:14px;font-family:Outfit,sans-serif;font-size:16px;font-weight:800;cursor:pointer;background:#F4F4F8;touch-action:manipulation;-webkit-tap-highlight-color:transparent;}
+.ld-vote.def{border:2px solid #C2410C;color:#C2410C;}
+.ld-vote.acc{border:2px solid #6D28D9;color:#6D28D9;}
+.ld-vote.def.on{background:#C2410C;color:#FFFFFF;}
+.ld-vote.acc.on{background:#6D28D9;color:#FFFFFF;}
+.ld-banner{position:absolute;left:50%;top:34%;transform:translate(-50%,-10px);z-index:30;background:#FFFFFF;border:1.5px solid #14141F;border-radius:18px;padding:16px 26px;text-align:center;opacity:0;pointer-events:none;max-width:84%;box-shadow:0 10px 30px rgba(20,20,31,.14);}
+.ld-banner .k{font-size:22px;font-weight:900;color:#14141F;}
+.ld-banner .s{font-size:13.5px;font-weight:600;color:#3A3A4A;margin-top:3px;}
+.ld-banner.last{border-color:#C2410C;}
+.ld-banner.last .k{color:#C2410C;}
+.ld-banner.show{animation:ldBanner 2.1s ease forwards;}
+@keyframes ldBanner{0%{opacity:0;transform:translate(-50%,-10px);}14%{opacity:1;transform:translate(-50%,0);}80%{opacity:1;transform:translate(-50%,0);}100%{opacity:0;transform:translate(-50%,-6px);}}
+.ld-vd{position:fixed;inset:0;background:#FFFFFF;display:flex;align-items:center;justify-content:center;padding:24px 22px;opacity:0;pointer-events:none;transition:opacity .35s;z-index:60;overflow-y:auto;}
+.ld-vd.show{opacity:1;pointer-events:auto;}
+.ld-vc{max-width:360px;width:100%;text-align:center;margin:auto;}
+.ld-vk{color:#4A4A5A;font-weight:800;letter-spacing:.14em;font-size:12px;text-transform:uppercase;}
+.ld-vbadge{width:76px;height:76px;border-radius:50%;margin:16px auto 6px;display:flex;align-items:center;justify-content:center;font-size:38px;font-weight:900;color:#fff;background:#15803D;transform:scale(.4);opacity:0;}
+.ld-vbadge.lose{background:#C01B2D;}
+.ld-vbadge.neutral{background:#4A4A5A;}
+.ld-vd.show .ld-vbadge{animation:ldPop .55s cubic-bezier(.34,1.56,.5,1) .15s forwards;}
+@keyframes ldPop{from{transform:scale(.4);opacity:0;}to{transform:scale(1);opacity:1;}}
+.ld-vd .vb{font-size:42px;font-weight:900;margin:6px 0 4px;letter-spacing:-.02em;color:#15803D;line-height:1.05;}
+.ld-vd .vb.lose{color:#C01B2D;}
+.ld-vd .vb.neutral{color:#14141F;font-size:30px;}
+.ld-vwhy{font-size:15px;color:#3A3A4A;font-weight:600;line-height:1.4;margin:0 0 18px;}
+.ld-vscore{background:#F4F4F8;border:1px solid #DADAE3;border-radius:18px;padding:14px 14px 12px;text-align:left;}
+.ld-vsl{display:flex;justify-content:space-between;font-size:14px;font-weight:900;margin-bottom:8px;}
+.ld-vsl .d{color:#A04000;}
+.ld-vsl .a{color:#3F4FD0;}
+.ld-vst{height:16px;border-radius:999px;background:#DADAE3;overflow:hidden;}
+.ld-vsf{height:100%;width:50%;border-radius:999px;background:linear-gradient(90deg,#C2410C,#C8480E);transition:width 1s cubic-bezier(.34,1.1,.5,1) .35s;}
+.ld-vsub{font-size:13px;color:#4A4A5A;font-weight:600;margin-top:9px;text-align:center;}
+.ld-vstat{font-size:13px;color:#3A3A4A;font-weight:700;margin:12px 0 4px;}
+.ld-vact{display:flex;flex-direction:column;gap:9px;margin-top:16px;}
+.ld-vact button{font-family:'Outfit',sans-serif;font-size:16px;font-weight:800;min-height:52px;border-radius:16px;cursor:pointer;width:100%;}
+.ld-vact .go{background:linear-gradient(135deg,#C2410C,#C8480E);color:#fff;border:0;font-size:18px;min-height:56px;}
+.ld-vact .sec{background:#F4F4F8;color:#14141F;border:1.5px solid #DADAE3;}
+.ld-vact .txt{background:#FFFFFF;color:#3A3A4A;border:0;font-size:14px;min-height:44px;}
+.ld-vact button:active{opacity:.85;}
+@media (prefers-reduced-motion:reduce){.ld-vd.show .ld-vbadge{animation:none;transform:none;opacity:1;}.ld-vsf{transition:none;}}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ACCUEIL : pseudo + entrée directe (écran unique) -->
+  <div class="P on" id="splash" style="background:#FFFFFF;padding:0 24px;text-align:center;">
+    <div style="margin:auto 0;width:100%;max-width:340px;align-self:center;padding:24px 0;">
+      <div style="font-size:52px;font-weight:900;line-height:1.1;margin-bottom:32px;background:linear-gradient(135deg,#C2410C,#B0405E,#6D28D9);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;">D'brief</div>
+      <input class="inp" id="guest-n" aria-label="Pseudo" autocomplete="off" autocapitalize="words" autocorrect="off" enterkeyhint="go" style="font-size:17px;min-height:52px;margin-bottom:6px;" maxlength="20" onkeydown="if(event.key==='Enter'||event.keyCode===13){doGuest();}" oninput="guestErr(false)">
+      <div id="guest-err" role="alert" style="display:none;text-align:left;font-size:13px;font-weight:700;color:#C01B2D;margin-bottom:8px;">Entrez un pseudo pour continuer.</div>
+      <button class="btn bp" style="min-height:56px;margin-top:10px;" onclick="doGuest()">Commencer</button>
+    </div>
+  </div>
+
+  <!-- (Inscription / connexion supprimées : un simple pseudo suffit) -->
+
+
+  <!-- SERIES SELECT -->
+  <!-- CLIENT SELECT -->
+  <div class="P" id="client-select" style="background:#FFFFFF;">
+    <div style="padding:52px 24px 16px;flex-shrink:0;">
+      <div style="font-size:28px;font-weight:900;color:#14141F;line-height:1.1;">Quel personnage<br>allez-vous défendre ?</div>
+    </div>
+    <div style="flex:1;overflow-y:auto;padding:8px 0 110px;-webkit-overflow-scrolling:touch;" id="client-cards"></div>
+    <div style="position:absolute;bottom:0;left:0;right:0;padding:12px 16px 28px;background:#FFFFFF;border-top:1px solid #E3E3EA;">
+      <button id="client-confirm-btn" style="width:100%;padding:15px;border-radius:14px;border:none;font-family:'Outfit',sans-serif;font-size:15px;font-weight:800;background:linear-gradient(135deg,#C2410C,#C8480E);color:#fff;opacity:.55;pointer-events:none;cursor:pointer;transition:opacity .3s;" onclick="confirmClient()">Choisissez un personnage</button>
+    </div>
+  </div>
+
+
+  <!-- (Mur de création de compte supprimé : plus besoin de compte) -->
+
+
+
+
+  <!-- CGU -->
+  <div class="P" id="cgu" style="background:#FFFFFF;">
+    <div style="flex:1;overflow-y:auto;padding:52px 22px 60px;-webkit-overflow-scrolling:touch;">
+      <div class="lg-back" onclick="closeLegal()">← Retour</div>
+      <div class="lg-title">Conditions Générales d'Utilisation</div>
+      <div class="lg-date">Dernière mise à jour : juin 2026</div>
+      <div class="lg-h">1. Objet</div>
+      <div class="lg-p">D'brief est une application de jeu permettant à ses utilisateurs de s'affronter dans des duels rhétoriques en défendant ou en accusant des personnages de fiction issus de séries, films et œuvres. Les présentes conditions encadrent l'utilisation de l'application.</div>
+      <div class="lg-h">2. Acceptation</div>
+      <div class="lg-p">En accédant à l'application, en créant un compte ou en jouant en tant qu'invité, vous reconnaissez avoir lu et accepté les présentes conditions. Si vous n'êtes pas d'accord, n'utilisez pas l'application.</div>
+      <div class="lg-h">3. Accès au service</div>
+      <div class="lg-p">L'application est accessible gratuitement, avec un compte ou en mode invité. Certaines fonctionnalités nécessitent la création d'un compte. Vous êtes responsable de la confidentialité de vos identifiants.</div>
+      <div class="lg-h">4. Comportement des utilisateurs</div>
+      <div class="lg-p">Les débats portent sur des personnages de fiction. Vous vous engagez à ne pas publier de contenu illégal, haineux, diffamatoire, discriminatoire, ou portant atteinte aux droits d'autrui. Tout manquement peut entraîner la suspension de votre accès.</div>
+      <div class="lg-h">5. Contenu des utilisateurs</div>
+      <div class="lg-p">Vous restez responsable des arguments et contenus que vous rédigez. En les publiant, vous accordez à D'brief le droit de les afficher au sein de l'application aux fins du jeu (notamment pour le vote des autres joueurs).</div>
+      <div class="lg-h">6. Propriété intellectuelle</div>
+      <div class="lg-p">L'application, son nom, son design et ses contenus originaux sont protégés. Les références aux séries, films et personnages sont utilisées dans un cadre de commentaire critique, de débat et de parodie. D'brief n'est affilié à aucun ayant droit des œuvres citées.</div>
+      <div class="lg-h">7. Responsabilité</div>
+      <div class="lg-p">L'application est fournie « en l'état », sans garantie de disponibilité continue ou d'absence d'erreur. D'brief ne saurait être tenu responsable des contenus publiés par les utilisateurs ni des interruptions de service.</div>
+      <div class="lg-h">8. Modification</div>
+      <div class="lg-p">Ces conditions peuvent être modifiées à tout moment. La version en vigueur est celle accessible dans l'application.</div>
+      <div class="lg-h">9. Droit applicable</div>
+      <div class="lg-p">Les présentes conditions sont régies par le droit français. En cas de litige, une solution amiable sera recherchée avant toute action judiciaire.</div>
+    </div>
+  </div>
+
+  <!-- POLITIQUE DE CONFIDENTIALITÉ -->
+  <div class="P" id="privacy" style="background:#FFFFFF;">
+    <div style="flex:1;overflow-y:auto;padding:52px 22px 60px;-webkit-overflow-scrolling:touch;">
+      <div class="lg-back" onclick="closeLegal()">← Retour</div>
+      <div class="lg-title">Politique de Confidentialité</div>
+      <div class="lg-date">Dernière mise à jour : juin 2026</div>
+      <div class="lg-p">D'brief accorde de l'importance à la protection de vos données personnelles, conformément au Règlement Général sur la Protection des Données (RGPD).</div>
+      <div class="lg-h">1. Données collectées</div>
+      <div class="lg-p">Selon votre usage : votre prénom ou pseudonyme, votre adresse e-mail (si vous créez un compte), les arguments que vous rédigez, et des données techniques d'utilisation (statistiques de jeu).</div>
+      <div class="lg-h">2. Finalités</div>
+      <div class="lg-p">Vos données servent à faire fonctionner votre compte, à permettre le déroulement des duels, et à améliorer l'application.</div>
+      <div class="lg-h">3. Hébergement des données</div>
+      <div class="lg-p">Les données sont stockées via Firebase (service de Google), sur des serveurs situés en Europe. Une mesure d'audience est réalisée via Google Analytics.</div>
+      <div class="lg-h">4. Durée de conservation</div>
+      <div class="lg-p">Vos données sont conservées tant que votre compte est actif. À la suppression de votre compte, elles sont effacées.</div>
+      <div class="lg-h">5. Vos droits</div>
+      <div class="lg-p">Vous disposez d'un droit d'accès, de rectification, d'effacement, de portabilité et d'opposition sur vos données. Pour les exercer, contactez-nous à l'adresse indiquée dans les mentions légales.</div>
+      <div class="lg-h">6. Stockage local</div>
+      <div class="lg-p">L'application utilise le stockage local de votre navigateur pour maintenir votre session. Aucune donnée n'est revendue à des tiers à des fins publicitaires.</div>
+      <div class="lg-h">7. Mineurs</div>
+      <div class="lg-p">Si vous avez moins de 15 ans, l'accord d'un titulaire de l'autorité parentale est requis pour la création d'un compte.</div>
+    </div>
+  </div>
+
+  <!-- MENTIONS LÉGALES -->
+  <div class="P" id="legal" style="background:#FFFFFF;">
+    <div style="flex:1;overflow-y:auto;padding:52px 22px 60px;-webkit-overflow-scrolling:touch;">
+      <div class="lg-back" onclick="closeLegal()">← Retour</div>
+      <div class="lg-title">Mentions Légales</div>
+      <div class="lg-date">Dernière mise à jour : juin 2026</div>
+      <div class="lg-h">Éditeur</div>
+      <div class="lg-p">D'brief est édité par KeyStriction, SAS [en cours d'immatriculation].<br>Siège social : [à compléter].<br>RCS / SIREN : [à compléter].</div>
+      <div class="lg-h">Directeur de la publication</div>
+      <div class="lg-p">Kelan Usman.</div>
+      <div class="lg-h">Contact</div>
+      <div class="lg-p">[adresse e-mail à compléter]</div>
+      <div class="lg-h">Hébergement</div>
+      <div class="lg-p">L'application est hébergée par GitHub, Inc. (GitHub Pages — 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États-Unis) et par Vercel, Inc. Les données utilisateurs sont hébergées par Google (Firebase), serveurs situés en Europe.</div>
+    </div>
+  </div>
+
+
+
+  <!-- ESPACE ADMIN — PORTE -->
+  <div class="P" id="admin-gate" style="background:#FFFFFF;">
+    <div style="flex:1;overflow-y:auto;padding:64px 24px;-webkit-overflow-scrolling:touch;">
+      <div style="font-size:30px;font-weight:900;margin-bottom:6px;">🔒 Espace admin</div>
+      <div style="font-size:14px;color:#3A3A4A;margin-bottom:24px;">Accès réservé. Entre ton code.</div>
+      <input id="admin-code-input" type="password" autocomplete="current-password" placeholder="Code d'accès" class="adm-i" style="font-size:16px;padding:13px 14px;">
+      <button class="btn bp" style="margin-top:14px;" onclick="adminLogin()">Entrer</button>
+      <div id="admin-gate-err" class="frm-err" role="alert" style="margin-top:12px;"></div>
+      <div onclick="adminExit()" style="font-size:14px;color:#3A3A4A;margin-top:18px;min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600;">← Retour à l'application</div>
+    </div>
+  </div>
+
+  <!-- ESPACE ADMIN — PANNEAU -->
+  <div class="P" id="admin" style="background:#FFFFFF;">
+    <div style="flex:1;overflow-y:auto;padding:26px 18px 70px;-webkit-overflow-scrolling:touch;">
+      <div style="font-size:23px;font-weight:900;margin-bottom:4px;">Gestion des affaires</div>
+      <div onclick="adminExit()" style="font-size:14px;color:#6D28D9;font-weight:700;margin-bottom:14px;min-height:44px;display:flex;align-items:center;cursor:pointer;">← Retour à l'application</div>
+
+      <button class="adm-b adm-bp" onclick="openDashboard()" style="width:100%;margin-bottom:14px;">📊 Qui est en ligne (temps réel)</button>
+
+      <div style="margin-bottom:20px;">
+        <button class="adm-b adm-bp" onclick="adminNewCase()">+ Nouvelle affaire</button>
+        <button class="adm-b" onclick="adminExport()">Exporter le code</button>
+        <button class="adm-b" onclick="adminChangeCode()">Changer le code</button>
+      </div>
+
+      <!-- Formulaire -->
+      <div id="admin-form" style="display:none;background:#F4F4F8;border:1px solid #DADAE3;border-radius:16px;padding:16px;margin-bottom:22px;">
+        <div id="admin-form-title" style="font-size:15px;font-weight:800;margin-bottom:12px;">Nouvelle affaire</div>
+        <label class="adm-l">Clé / identifiant (optionnel)</label>
+        <input id="af-key" class="adm-i" placeholder="ex : tony1">
+        <label class="adm-l">Nom de l'affaire — Accusé vs Accusateur</label>
+        <input id="af-name" class="adm-i" placeholder="ex : Tony vs Carmela">
+        <label class="adm-l">Série / Film</label>
+        <input id="af-serie" class="adm-i" placeholder="ex : Les Soprano">
+        <label class="adm-l">Qui accuse</label>
+        <input id="af-acc" class="adm-i" placeholder="ex : Carmela">
+        <label class="adm-l">Qui est accusé</label>
+        <input id="af-def" class="adm-i" placeholder="ex : Tony">
+        <label class="adm-l">Faits reprochés (l'accusation) *</label>
+        <textarea id="af-re" class="adm-i" rows="3" placeholder="Ce qu'on lui reproche exactement…"></textarea>
+        <label class="adm-l">Question / résumé (optionnel)</label>
+        <textarea id="af-q" class="adm-i" rows="2" placeholder="La question du duel…"></textarea>
+        <label class="adm-l">Dossier — contexte (optionnel)</label>
+        <textarea id="af-dos" class="adm-i" rows="4" placeholder="Le décor de l'affaire…"></textarea>
+        <label class="adm-l">Argument de défense suggéré (optionnel)</label>
+        <textarea id="af-bd" class="adm-i" rows="3"></textarea>
+        <label class="adm-l">Argument d'accusation suggéré (optionnel)</label>
+        <textarea id="af-ba" class="adm-i" rows="3"></textarea>
+        <label class="adm-check"><input type="checkbox" id="af-jm"> Mode juge (un seul joueur tranche)</label>
+        <div style="margin-top:16px;">
+          <button class="adm-b adm-bp" onclick="adminSaveCase()">Enregistrer</button>
+          <button class="adm-b" onclick="adminRender()">Annuler</button>
+        </div>
+        <div style="font-size:13px;color:#4A4A5A;margin-top:10px;">* obligatoire. Champs vides : des textes par défaut sont utilisés.</div>
+      </div>
+
+      <!-- Export -->
+      <div id="admin-export" style="display:none;background:#F4F4F8;border:1.5px solid #6D28D9;border-radius:16px;padding:16px;margin-bottom:22px;">
+        <div style="font-size:14px;font-weight:800;margin-bottom:8px;">Déployer pour tout le monde</div>
+        <div style="font-size:14px;color:#3A3A4A;line-height:1.6;margin-bottom:10px;">Dans <b>app.js</b>, remplace la ligne qui commence par <b style="color:#6D28D9;">var ADMIN_DATA =</b> par le texte ci-dessous, puis commite sur GitHub. Tes affaires perso seront alors visibles par tous.</div>
+        <textarea id="admin-export-text" class="adm-i" rows="6" readonly onclick="this.select()" style="font-size:11px;font-family:monospace;"></textarea>
+      </div>
+
+      <div id="admin-list"></div>
+    </div>
+  </div>
+
+  <!-- TABLEAU DE BORD TEMPS RÉEL -->
+  <div class="P" id="dashboard" style="background:#FFFFFF;">
+    <div style="flex:1;overflow-y:auto;padding:26px 18px 70px;-webkit-overflow-scrolling:touch;">
+      <div style="font-size:23px;font-weight:900;margin-bottom:4px;">📊 Tableau de bord</div>
+      <div onclick="closeDashboard()" style="font-size:14px;color:#6D28D9;font-weight:700;margin-bottom:14px;min-height:44px;display:flex;align-items:center;cursor:pointer;">← Retour admin</div>
+      <div style="display:flex;gap:10px;margin-bottom:24px;">
+        <div style="flex:1;background:#F4F4F8;border:1.5px solid #15803D;border-radius:16px;padding:16px 8px;text-align:center;">
+          <div id="dash-online" style="font-size:30px;font-weight:900;color:#15803D;line-height:1;">0</div>
+          <div style="font-size:12px;color:#3A3A4A;font-weight:800;margin-top:6px;letter-spacing:.5px;">EN LIGNE</div>
+        </div>
+        <div style="flex:1;background:#F4F4F8;border:1.5px solid #C2410C;border-radius:16px;padding:16px 8px;text-align:center;">
+          <div id="dash-duels" style="font-size:30px;font-weight:900;color:#C2410C;line-height:1;">0</div>
+          <div style="font-size:12px;color:#3A3A4A;font-weight:800;margin-top:6px;letter-spacing:.5px;">DUELS</div>
+        </div>
+        <div style="flex:1;background:#F4F4F8;border:1.5px solid #6D28D9;border-radius:16px;padding:16px 8px;text-align:center;">
+          <div id="dash-total" style="font-size:30px;font-weight:900;color:#6D28D9;line-height:1;">0</div>
+          <div style="font-size:12px;color:#3A3A4A;font-weight:800;margin-top:6px;letter-spacing:.5px;">INSCRITS</div>
+        </div>
+      </div>
+      <div style="font-size:13px;font-weight:800;letter-spacing:1px;color:#3A3A4A;margin-bottom:10px;">EN LIGNE MAINTENANT</div>
+      <div id="dash-online-list" style="margin-bottom:26px;"></div>
+      <div style="font-size:13px;font-weight:800;letter-spacing:1px;color:#3A3A4A;margin-bottom:10px;">DUELS EN COURS</div>
+      <div id="dash-duels-list"></div>
+    </div>
+  </div>
+
+
+  <!-- HOME -->
+  <div class="P" id="home" style="background:#FFFFFF;">
+    <div id="home-body" style="position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:56px 20px 110px;"></div>
+    <div class="tab" style="position:absolute;bottom:0;left:0;right:0;z-index:10;">
+      <div class="ti on" onclick="switchTab('home')"><span>Accueil</span></div>
+      <div class="ti" onclick="switchTab('deco')"><span>Décodeur</span></div>
+      <div class="ti" onclick="switchTab('mmh')"><span>Manipule-moi</span></div>
+      <div class="ti" onclick="switchTab('profil')"><span>Profil</span></div>
+    </div>
+  </div>
+
+  <!-- ENQUÊTE : vice de procédure (style jeu) -->
+  <div class="P" id="enquete" style="background:#FFF8F0 radial-gradient(circle at 20px 20px,#FFE2CC 3px,transparent 3.5px);background-size:80px 80px;">
+    <div style="flex-shrink:0;margin:calc(env(safe-area-inset-top) + 40px) 14px 0;background:linear-gradient(135deg,#FFE7D3,#EADFFD);border:2px solid #14141F;border-radius:18px;padding:10px 12px;box-shadow:0 4px 0 #14141F;display:flex;align-items:center;gap:10px;">
+      <button onclick="enqHome()" aria-label="Retour" style="min-width:44px;min-height:44px;border:2px solid #14141F;background:#FFFFFF;border-radius:12px;font-size:20px;font-weight:900;color:#14141F;cursor:pointer;">&#8592;</button>
+      <div id="enq-av" style="flex:0 0 auto;"></div>
+      <div style="flex:1;min-width:0;">
+        <div style="display:flex;justify-content:space-between;align-items:center;font-weight:900;font-size:15px;color:#14141F;"><span id="enq-lvl"></span><span id="enq-stars" style="font-size:18px;letter-spacing:2px;"></span></div>
+        <div style="height:12px;border-radius:99px;background:#FFFFFF;border:2px solid #14141F;overflow:hidden;margin-top:5px;"><i id="enq-xp" style="display:block;height:100%;width:25%;background:#15803D;transition:width .5s ease;"></i></div>
+        <div id="enq-client" style="font-size:12px;font-weight:800;color:#3A3A4A;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
+      </div>
+    </div>
+    <div id="enq-scroll" style="flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:16px 18px 20px;">
+      <div id="enq-title" style="font-size:22px;font-weight:900;color:#14141F;line-height:1.15;margin-bottom:8px;"></div>
+      <div id="enq-intro" style="font-size:15px;line-height:1.5;font-weight:600;color:#14141F;margin-bottom:8px;"></div>
+      <div style="font-size:14px;font-weight:900;color:#C2410C;margin-bottom:14px;">Trouve les 2 pièces qui se contredisent !</div>
+      <div id="enq-pieces"></div>
+      <div id="enq-msg" role="alert" style="font-size:14px;font-weight:800;color:#C01B2D;min-height:20px;"></div>
+      <div id="enq-hint" style="display:none;margin-top:8px;font-size:14.5px;font-weight:700;color:#14141F;background:#FFF1E6;border:2px solid #14141F;box-shadow:0 4px 0 #14141F;border-radius:14px;padding:12px 14px;"></div>
+    </div>
+    <div style="flex-shrink:0;padding:12px 16px calc(env(safe-area-inset-bottom) + 22px);background:#FFF8F0;border-top:2px solid #14141F;display:flex;gap:12px;">
+      <button class="gbtn wh" style="flex:0 0 auto;width:auto;padding:0 18px;" onclick="enqHint()">&#128161; Indice</button>
+      <button id="enq-go" class="gbtn off" style="flex:1;" onclick="submitEnq()">Choisis 2 pièces</button>
+    </div>
+    <div id="enq-res" style="display:none;position:absolute;inset:0;background:#FFF8F0 radial-gradient(circle at 20px 20px,#FFE2CC 3px,transparent 3.5px);background-size:80px 80px;z-index:40;overflow-y:auto;"></div>
+  </div>
+
+  <!-- VERDICTS -->
+  <div class="P" id="verdicts" style="background:#FFFFFF;">
+    <div style="padding:56px 24px 12px;display:flex;justify-content:space-between;align-items:center;flex-shrink:0;">
+      <div style="font-size:22px;font-weight:900;color:#14141F;">Verdicts</div>
+      <div style="font-size:13px;font-weight:700;color:#4A4A5A;" id="vd-live">Vote avec le public</div>
+    </div>
+    <div style="flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;">
+      <div id="live-list"></div>
+      <div id="vd-feed"></div>
+    </div>
+    <div class="tab">
+      <div class="ti" onclick="switchTab('home')"><span>Accueil</span></div>
+      <div class="ti" onclick="switchTab('deco')"><span>Décodeur</span></div>
+      <div class="ti" onclick="switchTab('mmh')"><span>Manipule-moi</span></div>
+      <div class="ti" onclick="switchTab('profil')"><span>Profil</span></div>
+    </div>
+  </div>
+
+  <!-- DÉCODEUR : apprendre à repérer un discours manipulateur -->
+  <div class="P" id="deco" style="background:#FFFFFF;">
+    <div id="deco-body" style="position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:56px 20px 110px;"></div>
+    <div class="tab" style="position:absolute;bottom:0;left:0;right:0;z-index:10;">
+      <div class="ti" onclick="switchTab('home')"><span>Accueil</span></div>
+      <div class="ti on" onclick="switchTab('deco')"><span>Décodeur</span></div>
+      <div class="ti" onclick="switchTab('mmh')"><span>Manipule-moi</span></div>
+      <div class="ti" onclick="switchTab('profil')"><span>Profil</span></div>
+    </div>
+  </div>
+
+  <!-- DÉCODEUR : leçon / exemple / quiz -->
+  <div class="P" id="deco-play" style="background:#FFF8F0 radial-gradient(circle at 20px 20px,#FFE2CC 3px,transparent 3.5px);background-size:80px 80px;">
+    <div style="flex-shrink:0;margin:calc(env(safe-area-inset-top) + 40px) 14px 0;background:linear-gradient(135deg,#FFE7D3,#EADFFD);border:2px solid #14141F;border-radius:18px;padding:10px 12px;box-shadow:0 4px 0 #14141F;display:flex;align-items:center;gap:10px;">
+      <button onclick="decoBack()" aria-label="Retour" style="min-width:44px;min-height:44px;border:2px solid #14141F;background:#FFFFFF;border-radius:12px;font-size:20px;font-weight:900;color:#14141F;cursor:pointer;">&#8592;</button>
+      <div style="flex:1;min-width:0;">
+        <div style="font-weight:900;font-size:15px;color:#14141F;"><span id="dp-lvl"></span></div>
+        <div style="height:12px;border-radius:99px;background:#FFFFFF;border:2px solid #14141F;overflow:hidden;margin-top:5px;"><i id="dp-xp" style="display:block;height:100%;width:8%;background:#15803D;transition:width .5s ease;"></i></div>
+        <div style="font-size:12px;font-weight:800;color:#3A3A4A;margin-top:4px;">Décodeur</div>
+      </div>
+    </div>
+    <div id="dp-scroll" style="flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:16px 18px 20px;">
+      <div id="dp-body"></div>
+    </div>
+    <div style="flex:0 0 auto;padding:12px 14px calc(env(safe-area-inset-bottom) + 14px);background:#FFF8F0;border-top:2px solid #14141F;">
+      <button id="dp-go" class="gbtn or" style="display:none;" onclick="void 0">Continuer</button>
+    </div>
+  </div>
+
+  <!-- MANIPULE-MOI : onglet -->
+  <div class="P" id="mmh" style="background:#FFFFFF;">
+    <div id="mmh-body" style="position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:56px 20px 110px;display:flex;flex-direction:column;"></div>
+    <div class="tab" style="position:absolute;bottom:0;left:0;right:0;z-index:10;">
+      <div class="ti" onclick="switchTab('home')"><span>Accueil</span></div>
+      <div class="ti" onclick="switchTab('deco')"><span>Décodeur</span></div>
+      <div class="ti on" onclick="switchTab('mmh')"><span>Manipule-moi</span></div>
+      <div class="ti" onclick="switchTab('profil')"><span>Profil</span></div>
+    </div>
+  </div>
+
+  <!-- MANIPULE-MOI : phrases toutes faites -->
+  <div class="P" id="mm" style="background:#FFF8F0 radial-gradient(circle at 20px 20px,#FFE2CC 3px,transparent 3.5px);background-size:80px 80px;">
+    <div style="flex-shrink:0;margin:calc(env(safe-area-inset-top) + 40px) 14px 0;background:linear-gradient(135deg,#FFE7D3,#EADFFD);border:2px solid #14141F;border-radius:18px;padding:10px 12px;box-shadow:0 4px 0 #14141F;display:flex;align-items:center;gap:10px;">
+      <button onclick="mmBack()" aria-label="Retour" style="min-width:44px;min-height:44px;border:2px solid #14141F;background:#FFFFFF;border-radius:12px;font-size:20px;font-weight:900;color:#14141F;cursor:pointer;">&#8592;</button>
+      <div style="flex:1;min-width:0;">
+        <div style="font-weight:900;font-size:15px;color:#14141F;"><span id="mm-lvl"></span></div>
+        <div style="height:12px;border-radius:99px;background:#FFFFFF;border:2px solid #14141F;overflow:hidden;margin-top:5px;"><i id="mm-xp" style="display:block;height:100%;width:8%;background:#15803D;transition:width .5s ease;"></i></div>
+        <div style="font-size:12px;font-weight:800;color:#3A3A4A;margin-top:4px;">Manipule-moi</div>
+      </div>
+    </div>
+    <div id="mm-scroll" style="flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:16px 18px 20px;display:flex;flex-direction:column;">
+      <div id="mm-body" style="flex:1 1 auto;display:flex;flex-direction:column;"></div>
+    </div>
+    <div style="flex:0 0 auto;padding:12px 14px calc(env(safe-area-inset-bottom) + 14px);background:#FFF8F0;border-top:2px solid #14141F;">
+      <button id="mm-go" class="gbtn or" style="display:none;" onclick="void 0">Continuer</button>
+    </div>
+  </div>
+
+  <!-- PROFIL -->
+  <div class="P" id="profil" style="background:#FFFFFF;">
+    <div style="flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;">
+      <div style="padding:calc(env(safe-area-inset-top) + 46px) 20px 22px;background:linear-gradient(180deg,#EADFFD 0%,#F6F1FF 70%,#FFFFFF 100%);">
+        <div style="font-size:12px;font-weight:800;letter-spacing:4px;color:#6D28D9;">CABINET</div>
+        <div id="p-cab" style="font-size:30px;font-weight:900;color:#14141F;line-height:1.1;margin-top:8px;overflow-wrap:anywhere;"></div>
+        <div id="p-cabw" style="font-size:15px;font-weight:600;color:#3A3A4A;margin-top:6px;"></div>
+        <div style="margin-top:18px;display:inline-block;text-align:center;">
+          <div id="p-mem" style="width:56px;height:56px;border-radius:50%;background:#FFFFFF;border:3px solid #6D28D9;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:900;color:#6D28D9;margin:0 auto;"></div>
+          <div id="p-memn" style="font-size:12px;font-weight:700;color:#3A3A4A;margin-top:6px;max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:16px;padding:12px 20px 18px;">
+        <div id="p-avatar" style="width:78px;height:78px;border-radius:50%;background:linear-gradient(135deg,#C2410C,#7C3AED);display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:900;color:#FFFFFF;flex:0 0 auto;"></div>
+        <div style="flex:1;min-width:0;">
+          <div id="p-name" style="font-size:26px;font-weight:900;color:#14141F;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">—</div>
+          <div id="p-client" style="font-size:13px;font-weight:700;color:#6D28D9;margin-top:2px;"></div>
+        </div>
+        <button onclick="editName()" style="min-height:44px;padding:0 16px;border-radius:12px;background:#F4F4F8;border:1px solid #DADAE3;font-size:15px;font-weight:800;color:#14141F;cursor:pointer;font-family:inherit;">Modifier</button>
+      </div>
+      <div style="display:flex;gap:10px;padding:0 20px;margin-bottom:26px;">
+        <div style="flex:1;padding:16px 4px;background:#F4F4F8;border:1px solid #DADAE3;border-radius:16px;text-align:center;">
+          <div id="p-w" style="font-size:34px;font-weight:900;color:#C2410C;line-height:1;">0</div>
+          <div style="font-size:13px;font-weight:600;color:#3A3A4A;margin-top:6px;">Dossiers</div>
+        </div>
+        <div style="flex:1;padding:16px 4px;background:#F4F4F8;border:1px solid #DADAE3;border-radius:16px;text-align:center;">
+          <div id="p-streak" style="font-size:34px;font-weight:900;color:#6D28D9;line-height:1;">0</div>
+          <div style="font-size:13px;font-weight:600;color:#3A3A4A;margin-top:6px;">Série</div>
+        </div>
+        <div style="flex:1;padding:16px 4px;background:#F4F4F8;border:1px solid #DADAE3;border-radius:16px;text-align:center;">
+          <div id="p-best" style="font-size:34px;font-weight:900;color:#8A5A00;line-height:1;">0</div>
+          <div style="font-size:13px;font-weight:600;color:#3A3A4A;margin-top:6px;">Record</div>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:baseline;padding:0 20px;margin-bottom:12px;">
+        <div style="font-size:17px;font-weight:900;color:#14141F;">Mes clients</div>
+        <div id="p-clients-count" style="font-size:13px;font-weight:700;color:#3A3A4A;"></div>
+      </div>
+      <div style="padding:0 20px;">
+        <div id="p-clients-grid" style="display:flex;flex-wrap:wrap;gap:12px 10px;margin-bottom:14px;"></div>
+        <div style="height:10px;border-radius:5px;background:#DADAE3;overflow:hidden;margin-bottom:8px;"><div id="p-next-bar" style="height:100%;width:0%;background:#6D28D9;border-radius:5px;transition:width .4s ease;"></div></div>
+        <div id="p-next-text" style="font-size:14px;font-weight:600;color:#3A3A4A;margin-bottom:26px;"></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:baseline;padding:0 20px;margin-bottom:12px;">
+        <div style="font-size:17px;font-weight:900;color:#14141F;">Succès</div>
+        <div id="p-ach-count" style="font-size:14px;font-weight:800;color:#14141F;">0 / 9</div>
+      </div>
+      <div id="p-ach" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:0 20px;margin-bottom:26px;"></div>
+      <div style="font-size:17px;font-weight:900;padding:0 20px;margin-bottom:12px;color:#14141F;">Historique</div>
+      <div id="p-history" style="padding:0 20px;"></div>
+      <div style="padding:14px 20px 28px;">
+        <button class="btn bs" style="padding:18px;font-size:16px;min-height:52px;" onclick="logout()">Déconnexion</button>
+      </div>
+    </div>
+    <div class="tab">
+      <div class="ti" onclick="switchTab('home')"><span>Accueil</span></div>
+      <div class="ti" onclick="switchTab('deco')"><span>Décodeur</span></div>
+      <div class="ti" onclick="switchTab('mmh')"><span>Manipule-moi</span></div>
+      <div class="ti on" onclick="switchTab('profil')"><span>Profil</span></div>
+    </div>
+  </div>
+
+  <!-- DUEL WAIT -->
+  <div class="P" id="duel-wait">
+    <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;background:#FFFFFF;">
+      <div style="display:inline-block;padding:6px 14px;border-radius:20px;background:#F4F4F8;border:1px solid #DADAE3;font-size:11px;font-weight:800;color:#3A3A4A;letter-spacing:2px;margin-bottom:10px;" id="dw-series"></div>
+      <div id="dw-name" style="font-size:22px;font-weight:900;color:#14141F;line-height:1.15;margin-bottom:6px;"></div>
+      <div id="dw-q" style="font-size:14px;color:#3A3A4A;line-height:1.45;max-width:320px;margin-bottom:22px;"></div>
+      <div id="dw-myrole" style="display:none;font-size:14px;font-weight:800;margin-bottom:16px;"></div>
+      <div style="display:flex;align-items:center;gap:22px;margin-bottom:22px;">
+        <div style="text-align:center;width:98px;">
+          <div id="dw-av-def" style="width:74px;height:74px;border-radius:50%;border:3px solid #15803D;background:#F4F4F8;display:flex;align-items:center;justify-content:center;font-size:25px;font-weight:900;color:#15803D;margin:0 auto 9px;">?</div>
+          <div style="font-size:10px;font-weight:800;color:#15803D;letter-spacing:1.5px;margin-bottom:3px;">DÉFENSE</div>
+          <div style="font-size:14px;color:#3A3A4A;font-weight:700;" id="dw-name-def">En attente…</div>
+        </div>
+        <div style="font-size:23px;font-weight:900;color:#3A3A4A;">VS</div>
+        <div style="text-align:center;width:98px;">
+          <div id="dw-av-acc" style="width:74px;height:74px;border-radius:50%;border:3px dashed #DADAE3;display:flex;align-items:center;justify-content:center;font-size:25px;font-weight:900;color:#4A4A5A;margin:0 auto 9px;">?</div>
+          <div style="font-size:10px;font-weight:800;color:#C01B2D;letter-spacing:1.5px;margin-bottom:3px;">ACCUSATION</div>
+          <div style="font-size:14px;color:#3A3A4A;font-weight:700;" id="dw-name-acc">En attente…</div>
+        </div>
+      </div>
+      <div id="dw-status" style="font-size:16px;font-weight:800;color:#6D28D9;margin-bottom:4px;min-height:22px;" aria-live="polite">Recherche d'un adversaire…</div>
+      <div class="dw-sub" id="dw-sub" aria-live="polite">Préparez-vous : vos arguments comptent double.</div><span id="dw-count" style="display:none"></span>
+      <div class="dw-bar"><i></i></div>
+      <button style="width:calc(100% - 8px);max-width:300px;min-height:50px;padding:14px;background:#C2410C;border:none;border-radius:15px;color:#fff;font-size:16px;font-weight:900;cursor:pointer;font-family:'Outfit',sans-serif;margin-bottom:10px;" onclick="shareRoom()">⚔️&nbsp; Inviter un ami</button>
+      <button class="btn bs" style="max-width:300px;min-height:46px;padding:12px 30px;" onclick="leaveDuel()">Annuler</button>
+    </div>
+  </div>
+
+
+  <!-- DUEL DOSSIER -->
+  <div class="P" id="duel-dossier">
+    <div style="flex:1;display:flex;flex-direction:column;padding:16px;overflow-y:auto;background:#FFFFFF;">
+      <div style="display:flex;align-items:center;gap:14px;margin-bottom:12px;">
+        <div style="width:72px;height:72px;position:relative;flex-shrink:0;">
+          <svg viewBox="0 0 100 100" style="width:100%;height:100%;transform:rotate(-90deg);">
+            <circle cx="50" cy="50" r="44" fill="none" stroke="#DADAE3" stroke-width="5"/>
+            <circle id="dd-ring" cx="50" cy="50" r="44" fill="none" stroke="#C2410C" stroke-width="5" stroke-linecap="round" stroke-dasharray="276.46" stroke-dashoffset="0"/>
+          </svg>
+          <div id="dd-timer" style="position:absolute;top:0;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:900;color:#14141F;">—</div>
+        </div>
+        <div style="min-width:0;">
+          <div style="font-size:10px;font-weight:800;color:#4A4A5A;letter-spacing:2px;margin-bottom:4px;">LE DUEL DÉMARRE BIENTÔT</div>
+          <div id="dd-role" style="font-size:14px;font-weight:800;line-height:1.25;"></div>
+        </div>
+      </div>
+      <div id="dd-series-tag" style="display:inline-block;padding:4px 14px;background:#F4F4F8;border-radius:20px;font-size:11px;font-weight:700;color:#3A3A4A;margin-bottom:6px;align-self:flex-start;"></div>
+      <div id="dd-name" style="font-size:24px;font-weight:900;color:#14141F;margin-bottom:12px;"></div>
+      <div style="padding:14px 16px;background:#F4F4F8;border:1px solid #DADAE3;border-radius:16px;margin-bottom:10px;">
+        <div style="font-size:11px;font-weight:800;color:#C01B2D;letter-spacing:2px;margin-bottom:6px;">⚖️ L'ACCUSATION</div>
+        <div id="dd-parties" style="font-size:15px;color:#14141F;font-weight:700;margin-bottom:8px;line-height:1.4;"></div>
+        <div id="dd-reproche" style="font-size:14px;color:#14141F;line-height:1.55;font-weight:500;"></div>
+      </div>
+      <div style="padding:14px 16px;background:#F4F4F8;border:1px solid #DADAE3;border-radius:16px;margin-bottom:10px;">
+        <div style="font-size:11px;font-weight:800;color:#C2410C;letter-spacing:2px;margin-bottom:6px;">📋 DOSSIER</div>
+        <div id="dd-dos" style="font-size:14px;color:#3A3A4A;line-height:1.6;"></div>
+      </div>
+      <div style="font-size:13px;color:#3A3A4A;line-height:1.45;margin-bottom:12px;">
+        <b style="color:#14141F;">3 manches :</b> à ton tour, écris ta plaidoirie (2 min, 300 caractères). Le public fait pencher la balance.
+      </div>
+      <div style="margin-top:auto;position:sticky;bottom:0;background:#FFFFFF;padding-top:8px;">
+        <button class="btn bp2" style="min-height:54px;" onclick="startLiveDuel()">Je suis prêt, go →</button>
+        <button class="btn bs" style="margin-top:8px;min-height:46px;" onclick="leaveDuel()">Retour</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- DUEL SUBMIT -->
+  <div class="P" id="duel-submit" style="position:relative;">
+    <div class="dj" id="dj"><div class="dj-ic">⚖️</div><div class="dj-t">Le jury délibère</div><div class="dj-s" id="dj-s">Lecture de vos arguments…</div><div class="dj-steps"><span id="dj1" class="on"></span><span id="dj2"></span><span id="dj3"></span></div></div>
+    <div style="flex:1;display:flex;flex-direction:column;padding:14px 14px 18px;background:#FFFFFF;min-height:0;">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
+        <div style="width:56px;height:56px;position:relative;flex-shrink:0;">
+          <svg viewBox="0 0 100 100" style="width:100%;height:100%;transform:rotate(-90deg);">
+            <circle cx="50" cy="50" r="44" fill="none" stroke="#DADAE3" stroke-width="4"/>
+            <circle id="ds-ring" cx="50" cy="50" r="44" fill="none" stroke="url(#cg1)" stroke-width="4" stroke-linecap="round" stroke-dasharray="276.46" stroke-dashoffset="0"/>
+          </svg>
+          <div id="ds-timer" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:900;">—</div>
+        </div>
+        <div style="flex:1;">
+          <div id="ds-role2" style="font-size:14px;font-weight:800;"></div>
+          <div id="ds-case-name" style="font-size:11px;color:#4A4A5A;"></div>
+        </div>
+        <div id="ds-opp-status" style="padding:5px 12px;border-radius:16px;background:rgba(78,203,113,0.06);font-size:10px;font-weight:700;display:none;color:#15803D;"></div>
+      </div>
+      <span id="ds-count" style="display:none"></span>
+      <input type="hidden" id="ds-arg">
+      <div class="pl-head">
+        <span id="pl-title">VOTRE PLAIDOIRIE</span>
+        <span id="pl-strength">Force 0</span>
+      </div>
+      <div id="pl-compose" class="pl-compose"><div id="pl-empty" class="pl-empty">Touchez des arguments pour bâtir votre plaidoirie.</div></div>
+      <div class="pl-meter"><div id="pl-meter-fill" class="pl-meter-fill"></div></div>
+      <div class="ds-hint" id="ds-hint">Touchez l'argument le plus fort, puis validez.</div>
+      <div class="pl-pool-label" id="pl-pool-label">ARGUMENTS · touchez pour ajouter</div>
+      <div id="pl-pool" class="pl-pool"></div>
+      <textarea id="pl-fallback" class="pl-fallback" placeholder="Votre plaidoirie…" style="display:none" oninput="document.getElementById('ds-arg').value=this.value;"></textarea>
+      <div style="margin-top:10px;flex-shrink:0;">
+        <button class="btn bp2" id="ds-submit" style="min-height:52px;" onclick="submitArgument()">Soumettre mon argument</button>
+        <button class="btn bs" style="margin-top:10px;min-height:48px;" onclick="leaveDuel()">Retour</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- DUEL VOTE -->
+  <div class="P" id="duel-vote">
+    <div style="flex:1;padding:16px;overflow-y:auto;background:#FFFFFF;">
+      <div style="font-size:10px;font-weight:800;color:#4A4A5A;letter-spacing:3px;text-align:center;margin-bottom:6px;">VERDICT</div>
+      <div id="dv-name" style="font-size:22px;font-weight:900;text-align:center;margin-bottom:14px;"></div>
+      <div class="dvg-wrap">
+        <div class="dvg-lab"><span class="d">Défense <span id="dvg-d">50%</span></span><span class="a"><span id="dvg-a">50%</span> Accusation</span></div>
+        <div class="dvg-track"><div class="dvg-fill" id="dvg-fill"></div></div>
+      </div>
+      <div style="display:flex;gap:8px;margin-bottom:10px;">
+        <div style="flex:1;padding:12px;background:rgba(78,203,113,0.04);border:1.5px solid rgba(78,203,113,0.12);border-radius:14px;">
+          <div id="dv-def-name" style="font-size:10px;font-weight:800;color:#15803D;margin-bottom:5px;">Défense</div>
+          <div id="dv-def-arg" style="font-size:12px;color:#4A4A5A;line-height:1.5;">…</div>
+        </div>
+        <div style="flex:1;padding:12px;background:rgba(255,71,87,0.04);border:1.5px solid rgba(255,71,87,0.12);border-radius:14px;">
+          <div id="dv-acc-name" style="font-size:10px;font-weight:800;color:#C01B2D;margin-bottom:5px;">Accusation</div>
+          <div id="dv-acc-arg" style="font-size:12px;color:#4A4A5A;line-height:1.5;">…</div>
+        </div>
+      </div>
+      <div id="dv-vote-info" style="text-align:center;font-size:11px;color:#3A3A4A;margin-bottom:10px;">0 votes</div>
+      <div id="dv-buttons" style="display:flex;gap:8px;margin-bottom:10px;">
+        <button style="flex:1;padding:14px;border-radius:14px;border:2px solid #4ECB71;background:rgba(78,203,113,0.04);color:#15803D;font-size:16px;font-weight:800;cursor:pointer;font-family:'Outfit',sans-serif;" onclick="vote('defense')">Défense</button>
+        <button style="flex:1;padding:14px;border-radius:14px;border:2px solid #FF4757;background:rgba(255,71,87,0.04);color:#C01B2D;font-size:16px;font-weight:800;cursor:pointer;font-family:'Outfit',sans-serif;" onclick="vote('accusation')">Accusation</button>
+      </div>
+      <div id="dv-voted" style="display:none;text-align:center;padding:12px;color:#8A5A00;font-weight:800;">Vote enregistré !</div>
+      <button id="dv-next" class="btn bp" style="margin-top:10px;display:none;min-height:56px;" onclick="nextCase()">Affaire suivante →</button>
+      <button id="dv-account" class="btn bp" style="display:none;" onclick="nextCase()">Affaire suivante →</button>
+      <button class="btn bs" style="margin-top:8px;min-height:52px;" onclick="shareVerdict()">Partager mon verdict</button>
+      <button class="btn bs" style="margin-top:6px;" onclick="leaveDuel()">Retour</button>
+    </div>
+  </div>
+
+  <!-- JUDGE MODE -->
+  <div class="P" id="judge-mode">
+    <div style="flex:1;display:flex;flex-direction:column;padding:16px;overflow-y:auto;background:#FFFFFF;">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
+        <div style="width:56px;height:56px;position:relative;flex-shrink:0;">
+          <svg viewBox="0 0 100 100" style="width:100%;height:100%;transform:rotate(-90deg);">
+            <circle cx="50" cy="50" r="44" fill="none" stroke="#DADAE3" stroke-width="4"/>
+            <circle id="jm-ring" cx="50" cy="50" r="44" fill="none" stroke="url(#cg1)" stroke-width="4" stroke-linecap="round" stroke-dasharray="276.46" stroke-dashoffset="0"/>
+          </svg>
+          <div id="jm-timer" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:900;">—</div>
+        </div>
+        <div>
+          <div style="font-size:10px;font-weight:800;color:#8A5A00;letter-spacing:2px;">MODE JUGE</div>
+          <div id="jm-name" style="font-size:16px;font-weight:900;"></div>
+        </div>
+      </div>
+      <div id="jm-question" style="font-size:13px;color:#3A3A4A;margin-bottom:12px;line-height:1.4;"></div>
+      <div style="display:flex;gap:8px;margin-bottom:12px;">
+        <div style="flex:1;padding:12px;background:rgba(78,203,113,0.04);border:1px solid rgba(78,203,113,0.1);border-radius:12px;">
+          <div style="font-size:10px;font-weight:800;color:#15803D;margin-bottom:4px;">DÉFENSE</div>
+          <div id="jm-def" style="font-size:12px;color:#4A4A5A;line-height:1.5;">…</div>
+        </div>
+        <div style="flex:1;padding:12px;background:rgba(255,71,87,0.04);border:1px solid rgba(255,71,87,0.1);border-radius:12px;">
+          <div style="font-size:10px;font-weight:800;color:#C01B2D;margin-bottom:4px;">ACCUSATION</div>
+          <div id="jm-acc" style="font-size:12px;color:#4A4A5A;line-height:1.5;">…</div>
+        </div>
+      </div>
+      <textarea id="jm-motiv" maxlength="600" placeholder="Motivez votre décision (600 car.)..." style="width:100%;padding:14px;background:#F4F4F8;border:1.5px solid #DADAE3;border-radius:14px;color:#14141F;font-size:14px;resize:none;font-family:'Outfit',sans-serif;min-height:120px;line-height:1.6;" oninput="document.getElementById('jm-count').textContent=this.value.length+'/600';"></textarea>
+      <div style="font-size:11px;color:#3A3A4A;margin:6px 0;text-align:right;" id="jm-count">0/600</div>
+      <div style="font-size:12px;font-weight:700;color:#4A4A5A;margin-bottom:8px;text-align:center;">Quel est votre verdict ?</div>
+      <div style="display:flex;gap:8px;margin-bottom:12px;">
+        <button id="jm-btn-nc" style="flex:1;padding:12px;border-radius:14px;border:2px solid rgba(78,203,113,0.2);background:transparent;color:#15803D;font-size:14px;font-weight:800;cursor:pointer;font-family:'Outfit',sans-serif;" onclick="selectJudgeVerdict('NON COUPABLE')">Non coupable</button>
+        <button id="jm-btn-c" style="flex:1;padding:12px;border-radius:14px;border:2px solid rgba(255,71,87,0.2);background:transparent;color:#C01B2D;font-size:14px;font-weight:800;cursor:pointer;font-family:'Outfit',sans-serif;" onclick="selectJudgeVerdict('COUPABLE')">Coupable</button>
+      </div>
+      <button class="btn bp2" onclick="judgeDecision()">Soumettre mon verdict</button>
+      <button class="btn bs" style="margin-top:10px;" onclick="clearInterval(judgeI);go('home')">Retour</button>
+    </div>
+  </div>
+
+
+  <!-- DUEL EN DIRECT -->
+  <div class="P" id="live-duel" style="background:#FFFFFF;">
+    <div class="ld-banner" id="ld-banner"></div>
+    <div style="flex:1;display:flex;flex-direction:column;padding:14px 16px 18px;min-height:0;">
+      <div style="display:flex;align-items:center;gap:10px;flex:0 0 auto;">
+        <button onclick="leaveDuel()" style="background:none;border:0;color:#3A3A4A;font-family:'Outfit',sans-serif;font-weight:700;font-size:15px;cursor:pointer;padding:0 8px 0 0;min-height:44px;">‹ Quitter</button>
+        <span style="display:inline-flex;align-items:center;gap:6px;margin-left:auto;font-size:11px;font-weight:800;color:#C01B2D;letter-spacing:1px;"><span style="width:7px;height:7px;border-radius:50%;background:#ff3b5c;display:inline-block;animation:pulse 1.7s infinite;"></span>EN DIRECT</span>
+        <span id="ld-spec" style="margin-left:10px;font-size:12px;font-weight:800;color:#3A3A4A;"></span>
+      </div>
+      <div style="flex:0 0 auto;margin-top:16px;">
+        <div style="display:flex;justify-content:space-between;font-size:13.5px;font-weight:900;margin-bottom:9px;"><span style="color:#C2410C;">Défense <span id="ld-gd">50%</span></span><span style="color:#6D28D9;"><span id="ld-ga">50%</span> Accusation</span></div>
+        <div class="ld-track"><div class="ld-fill" id="ld-fill"></div><div class="ld-mark" id="ld-mark"></div></div>
+      </div>
+      <div style="flex:0 0 auto;margin-top:12px;font-size:13px;font-weight:700;color:#3A3A4A;text-align:center;"><span class="ld-pips" id="ld-pips"></span><span id="ld-client">—</span> · <span id="ld-serie"></span> · <span id="ld-manche">Manche 1/3</span></div>
+      <div style="flex:0 0 auto;margin-top:4px;font-size:11px;font-weight:800;text-align:center;" id="ld-role"></div>
+      <div style="flex:1 1 auto;min-height:0;display:flex;align-items:center;margin-top:8px;">
+        <div class="ld-arg" id="ld-arg"><div class="who"><span id="ld-who">Le duel commence</span><span class="tag" id="ld-tag"></span></div><div class="txt" id="ld-txt"></div></div>
+      </div>
+      <div class="ld-turn" id="ld-turn"></div>
+      <div class="ld-tbar"><div class="f" id="ld-tfill"></div></div>
+      <div id="ld-cards" style="flex:0 0 auto;display:flex;flex-direction:column;gap:10px;"></div>
+    </div>
+  </div>
+
+  <!-- VERDICT DUEL EN DIRECT -->
+  <div class="ld-vd" id="ld-vd">
+    <div class="ld-vc">
+      <div class="ld-vk" id="ld-vk">Le public a tranché</div>
+      <div class="ld-vbadge" id="ld-vbadge">&#10003;</div>
+      <div class="vb" id="ld-vb">Victoire</div>
+      <div class="ld-vwhy" id="ld-vwhy"></div>
+      <div class="ld-vscore">
+        <div class="ld-vsl"><span class="d">Défense <span id="ld-vpd">50%</span></span><span class="a"><span id="ld-vpa">50%</span> Accusation</span></div>
+        <div class="ld-vst"><div class="ld-vsf" id="ld-vsf"></div></div>
+        <div class="ld-vsub" id="ld-vs"></div>
+      </div>
+      <div class="ld-vstat" id="ld-vstat"></div>
+      <div class="ld-vact" id="ld-vact">
+        <button class="go" id="ld-vrematch" onclick="rematchDuel()">Revanche</button>
+        <button class="sec" id="ld-vnext" onclick="nextDuelFromVerdict()">Duel suivant</button>
+        <button class="sec" onclick="shareVerdict()">Partager le résultat</button>
+        <button class="txt" onclick="leaveDuel()">Accueil</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BANNIÈRE INVITÉ (apparaît après le premier duel) -->
+  <!-- (Bannière "créez un compte" supprimée) -->
+
+</div>
+
+<script src="app.js?v=78"></script>
+<script>
+// ======================
+// MODE INVITÉ
+// ======================
+function goGuest() {
+  go('splash');
+  setTimeout(function() {
+    var inp = document.getElementById('guest-n');
+    if (inp) inp.focus();
+  }, 100);
+}
+
+function guestErr(show) {
+  var er = document.getElementById('guest-err');
+  var inp = document.getElementById('guest-n');
+  if (er) er.style.display = show ? 'block' : 'none';
+  if (inp) inp.style.borderColor = show ? '#C01B2D' : '#DADAE3';
+}
+
+function guestClearErr() {
+  var gi = document.getElementById('guest-n'), ge = document.getElementById('guest-err');
+  if (gi) gi.className = 'inp';
+  if (ge) ge.textContent = '';
+}
+
+function doGuest() {
+  var n = document.getElementById('guest-n').value.trim();
+  if (!n) {
+    guestErr(true);
+    document.getElementById('guest-n').focus();
+    return;
+  }
+  guestErr(false);
+  try { document.getElementById('guest-n').blur(); } catch(e) {}
+  me.name = n;
+  me.email = '';
+  me.wins = 0;
+  me.duels = 0;
+  me.cabName = n + ' & associé';
+  me.cabId = '';
+  me.onboarded = false;
+  myUid = 'guest_' + Math.random().toString(36).substr(2, 9);
+  if (typeof saveSession === 'function') saveSession();
+  buildClientSelect();
+  go('client-select');
+}
+
+// Afficher la bannière invité après un duel en mode invité
+function showGuestBanner() {
+  if (!me.email && me.name) {
+    var banner = document.getElementById('guest-banner');
+    if (banner) banner.classList.add('show');
+  }
+}
+
+// ======================
+// FIREBASE & INIT
+// ======================
+function loadFirebase() {
+  return new Promise(function(resolve, reject) {
+    var s1 = document.createElement('script');
+    s1.src = 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js';
+    s1.onload = function() {
+      var s2 = document.createElement('script');
+      s2.src = 'https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js';
+      s2.onload = function() {
+        try {
+          firebase.initializeApp({
+            apiKey: 'AIzaSyCAsL1P1YDGWfZMBzQdZdp4xd6zjgoGK9g',
+            databaseURL: 'https://guette-a9b5d-default-rtdb.europe-west1.firebasedatabase.app',
+            projectId: 'guette-a9b5d'
+          });
+          window.db = firebase.database();
+          resolve();
+        } catch(e) { reject(e); }
+      };
+      s2.onerror = reject;
+      document.head.appendChild(s2);
+    };
+    s1.onerror = reject;
+    document.head.appendChild(s1);
+  });
+}
+
+async function initApp() {
+  try {
+    await loadFirebase();
+    window.firebaseLoaded = true;
+  } catch(e) {
+    console.error('Firebase error:', e);
+    window.firebaseLoaded = false;
+  }
+  var _isAdmin = (window.location.hash || '').toLowerCase().indexOf('admin') > -1;
+  if (_isAdmin && typeof openAdminGate === 'function') {
+    if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register('./sw.js'); } catch(e) {} }
+    openAdminGate();
+    return;
+  }
+  initMainApp();
+}
+
+initApp();
+</script>
+</body>
+</html>
